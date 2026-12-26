@@ -1,0 +1,33 @@
+MESSAGES = {
+    "menu": {
+        "en": "Hello {name}, this is the repair service about your {appliance}. Press 1 to confirm tomorrow's visit, 2 to cancel, 3 to reschedule.",
+        "hi": "नमस्ते {name}, आपके {appliance} की रिपेयर विज़िट के बारे में कॉल है। कल की विज़िट कन्फर्म करने के लिए 1, रद्द करने के लिए 2, समय बदलने के लिए 3 दबाएँ।",
+    },
+    "wrong_key": {"en": "Sorry, that is not a valid choice.", "hi": "माफ़ कीजिए, यह विकल्प सही नहीं है।"},
+    "cancelled": {"en": "Your visit is cancelled. Thank you for telling us.", "hi": "आपकी विज़िट रद्द कर दी गई है। बताने के लिए धन्यवाद।"},
+    "confirm_ask": {
+        "en": "Thank you, you are booked for {slot}. Please tell me the appliance problem, a landmark near your home and your preferred time slot.",
+        "hi": "धन्यवाद, आपका समय {slot} है। कृपया खराबी, घर के पास का लैंडमार्क और पसंदीदा समय बताइए।",
+    },
+    "reschedule_ask": {
+        "en": "Sure, let us change it. Please tell me the appliance problem, a landmark and a new time. Open slots: {slots}.",
+        "hi": "ज़रूर, समय बदलते हैं। कृपया खराबी, लैंडमार्क और नया समय बताइए। खाली समय: {slots}।",
+    },
+    "released": {"en": "No problem, I have released that slot.", "hi": "कोई बात नहीं, मैंने वह समय छोड़ दिया है।"},
+    "slot_full": {"en": "Sorry, {slot} is already full.", "hi": "माफ़ कीजिए, {slot} का समय भर चुका है।"},
+    "offer": {"en": "Which exact slot suits you: {slots}?", "hi": "कौन सा समय ठीक रहेगा: {slots}?"},
+    "missing_appliance_problem": {"en": "What is the problem with the appliance?", "hi": "मशीन में क्या खराबी है?"},
+    "missing_landmark": {"en": "Please tell me a landmark near your home.", "hi": "घर के पास का कोई लैंडमार्क बताइए।"},
+    "done": {"en": "All set. The technician will come tomorrow at {slot}.", "hi": "हो गया। टेक्नीशियन कल {slot} बजे आएगा।"},
+    "urgent": {
+        "en": "Please stay away from the appliance. If it is safe, switch it off and unplug it. A team member will call you urgently.",
+        "hi": "कृपया मशीन से दूर रहें। सुरक्षित हो तो उसे बंद करके प्लग निकाल दें। हमारी टीम तुरंत आपको कॉल करेगी।",
+    },
+    "stop_calls": {"en": "Understood, we will not call you again. Goodbye.", "hi": "ठीक है, हम आपको दोबारा कॉल नहीं करेंगे। नमस्ते।"},
+    "dont_know": {"en": "I do not have that answer, so a team member will get back to you.", "hi": "मेरे पास इसका जवाब नहीं है, हमारी टीम आपसे संपर्क करेगी।"},
+    "human": {"en": "I will pass this to a team member who will help you.", "hi": "मैं यह हमारी टीम को भेज रहा हूँ, वे आपकी मदद करेंगे।"},
+}
+
+
+def text(key, lang, **values):
+    return MESSAGES[key][lang].format(**values)
