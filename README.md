@@ -39,7 +39,7 @@ python -m src.main run
 | `python -m src.main call 3 --drop-line` | Forces an error, for the failed trace |
 | `python -m pytest` | Runs the tests on the databases in `.env`, with a fake LLM |
 
-Each visit can be called once, so run `reset` before calling it again.
+Each visit can be called once, so run `reset` before calling it again. The tests clear the FAQ index and the schedule, so run `reset` after them too.
 
 ## How each test case is handled
 
@@ -134,10 +134,12 @@ The shape stored in `calls`, with the transcript shortened:
 
 With `LANGSMITH_TRACING=true`, every run is traced to the `shramii-voice-agent` project.
 
-- **Successful trace:** `python -m src.main call 4`
+- **Successful trace:** `python -m src.main call 9`, a Hindi reply with a question answered by RAG
 - **Failed trace:** `python -m src.main call 3 --drop-line`, a deliberate error that simulates a dropped line
 
 A human handoff is a normal result, so it appears as a success in LangSmith.
+
+To produce all the final outputs, run `reset`, `call 9`, `call 3 --drop-line`, `reset` and then `run`. Free traces are kept for 14 days, so take screenshots.
 
 ## Known limits
 
