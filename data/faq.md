@@ -1,7 +1,5 @@
 The visit fee is Rs 299. It covers the technician's visit and inspection, and is payable even if you decline the repair.
 
-The total repair cost is not fixed. The technician gives a written quote after inspecting the appliance.
-
 Spare parts are charged separately at the manufacturer's printed price.
 
 AC gas top-up is Rs 2500. AC deep cleaning is Rs 799.
