@@ -1,0 +1,43 @@
+# Flow diagram
+
+Two LangGraph graphs work together. The day graph loops over the customers, and each call runs as its own graph with fresh state.
+
+## Day graph
+
+```mermaid
+flowchart LR
+  S([Start]) --> C[call_customer]
+  C -->|customers left| C
+  C -->|all called| D[decision_agent] --> E([End])
+```
+
+## Call graph
+
+```mermaid
+flowchart TD
+  S([Start]) --> CA[calling_agent]
+  CA -->|wrong key or no answer, first time| CA
+  CA -->|1 or 3| DA[detail_agent]
+  CA -->|2| SV[save_call]
+  CA -->|attempts used, urgent or do not call| HH[human_handoff]
+  DA -->|question| FA[faq_agent]
+  DA -->|details| BS[book_slot]
+  DA -->|urgent, silent or LLM down| HH
+  DA -->|cancels| SV
+  FA -->|answered| BS
+  FA -->|not in FAQ| HH
+  BS -->|detail missing, slot vague or full| DA
+  BS -->|no slot agreed| HH
+  BS -->|complete| SV
+  HH --> SV --> E([End])
+```
+
+| Node | Job | Uses an LLM |
+|---|---|---|
+| `calling_agent` | Plays the menu, reads the key, saves every response | No |
+| `detail_agent` | Turns a free-text reply into the `Reply` JSON | Yes |
+| `faq_agent` | Finds the 3 closest facts in pgvector and answers only from them | Yes |
+| `book_slot` | Checks the database and books, or offers open slots | No |
+| `human_handoff` | Marks the case for a human without blocking other calls | No |
+| `save_call` | Writes the outcome to PostgreSQL and the transcript to MongoDB | No |
+| `decision_agent` | Logs a reason for every visit, then fills open slots from the waiting list | No |
