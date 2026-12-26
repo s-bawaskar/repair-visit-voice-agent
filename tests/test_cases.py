@@ -1,0 +1,130 @@
+import json
+
+import psycopg
+import pytest
+
+from src import db, llm, safety
+from src.config import DATA, TOMORROW
+from src.graph import build_day_graph, call_graph
+from src.main import scripts
+from src.models import Reply
+from src.phone import Phone
+
+
+def call(visit_id, replies=None):
+    visit = next(v for v in db.visits() if v["id"] == visit_id)
+    return call_graph.invoke({"visit": visit}, context=Phone(visit["language"], replies or scripts()[str(visit_id)]["replies"]))
+
+
+def slot_of(visit_id):
+    rows = db.query("SELECT slot FROM schedule WHERE visit_id = %s", (visit_id,))
+    return rows[0]["slot"] if rows else None
+
+
+def outcomes(visit_id):
+    return [r["outcome"] for r in db.query("SELECT outcome FROM call_responses WHERE visit_id = %s ORDER BY id", (visit_id,))]
+
+
+def test_case_1_wrong_key_goes_to_human():
+    assert call(1)["status"] == "needs_human"
+    assert outcomes(1) == ["wrong_key", "wrong_key"]
+
+
+def test_wrong_key_can_recover():
+    assert call(1, ["7", "2"])["status"] == "cancelled"
+
+
+def test_case_2_no_answer_is_saved_and_slot_held():
+    assert call(2)["status"] == "needs_human"
+    assert outcomes(2) == ["no_answer", "no_answer"] and slot_of(2) == "09-11"
+
+
+def test_case_3_not_home_overrides_the_confirm():
+    assert call(3)["status"] == "rescheduled" and slot_of(3) == "16-18"
+
+
+def test_not_home_then_silence_frees_the_slot():
+    assert call(3, ["1", "Actually, I will not be home"])["status"] == "needs_human"
+    assert slot_of(3) is None
+
+
+def test_case_4_vague_time_is_never_guessed():
+    result = call(4)
+    assert result["offers"] == 1 and slot_of(4) == "14-16"
+
+
+def test_vague_twice_goes_to_human():
+    vague = "Come sometime after lunch, maybe"
+    assert call(4, ["1", vague, vague])["status"] == "needs_human"
+
+
+def test_case_5_full_slot_gets_alternatives():
+    call(3)
+    result = call(5)
+    assert any("09-11 is already full" in line["text"] for line in result["transcript"])
+    assert result["status"] == "rescheduled" and slot_of(5) == "11-13"
+
+
+def test_case_6_burning_smell_is_urgent_without_the_llm(monkeypatch):
+    monkeypatch.setattr(llm, "extract", lambda *_: pytest.fail("LLM was called"))
+    result = call(6)
+    assert result["urgent"] and result["status"] == "needs_human" and slot_of(6) == "09-11"
+    assert "burning smell" in result["details"]["appliance_problem"]
+
+
+def test_case_7_unknown_cost_goes_to_human():
+    result = call(7)
+    assert result["status"] == "needs_human" and "not covered by the FAQ" in result["reason"]
+
+
+def test_case_8_do_not_call_is_remembered():
+    call(8)
+    visit = db.query("SELECT do_not_call FROM customers WHERE id = 8")[0]
+    assert visit["do_not_call"] and outcomes(8) == ["stop_calls"]
+
+
+def test_blocked_customer_is_never_dialled():
+    db.block_calls(1)
+    assert call(1)["transcript"] == [] and outcomes(1) == []
+
+
+def test_llm_outage_goes_to_human(monkeypatch):
+    def quota_gone(*_):
+        raise TimeoutError
+    monkeypatch.setattr(llm, "extract", quota_gone)
+    assert call(4)["status"] == "needs_human"
+
+
+def test_same_technician_slot_cannot_be_booked_twice():
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        db.query("UPDATE schedule SET technician_id = 1, slot = '09-11' WHERE visit_id = 2")
+    assert not db.book(3, "09-11", "no room")
+
+
+def test_full_day():
+    results = build_day_graph(scripts()).invoke({"queue": db.visits(), "results": []}, {"recursion_limit": 100})["results"]
+    assert len(results) == 10
+    rows = db.schedule()
+    assert len({(r["technician"], r["slot"]) for r in rows}) == len(rows)
+    assert {r["customer"] for r in rows if r["status"] == "from_waiting_list"} == {"Divya Iyer", "Mohan Gupta", "Imtiaz Ansari"}
+    assert {c["customer"] for c in db.human_cases()} == {"Asha Patil", "Vikram Shah", "Suresh Nair", "Priya Deshmukh", "Arjun Rao"}
+    assert db.mongo().decisions.count_documents({}) == 14 and db.mongo().calls.count_documents({}) == 10
+
+
+def test_crashed_call_does_not_stop_the_day(monkeypatch):
+    monkeypatch.setattr(db, "block_calls", lambda *_: 1 / 0)
+    results = build_day_graph(scripts()).invoke({"queue": db.visits(), "results": []}, {"recursion_limit": 100})["results"]
+    assert results[7]["reason"] == "Call crashed with ZeroDivisionError" and len(results) == 10
+
+
+@pytest.mark.parametrize("words, kind", [
+    ("Jalne ki smell aa rahi hai", "urgent"), ("मशीन से धुआँ निकल रहा है", "urgent"), ("मुझे दोबारा कॉल मत करना", "stop_calls"),
+    ("जल्दी आइए, मंदिर के आगे घर है", None), ("Jaldi aana", None), ("The burner knob is loose", None), ("Don't call before 9 please", None),
+])
+def test_safety_words(words, kind):
+    assert safety.check(words) == kind
+
+
+def test_finetune_samples_match_the_schema():
+    lines = (DATA / "finetune.jsonl").read_text("utf-8").splitlines()
+    assert len([Reply.model_validate_json(json.loads(line)["messages"][-1]["content"]) for line in lines]) == 10

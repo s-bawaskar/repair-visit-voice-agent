@@ -1,0 +1,34 @@
+import pytest
+
+from src import db, llm, rag
+from src.models import Answer, Reply
+
+EMPTY = dict(intent="details", appliance_problem=None, landmark=None, slot=None, slot_unclear=False, urgent=False, question=None, language="en")
+
+# What a well-behaved LLM would say, minus the invoice
+REPLIES = {
+    "Actually, I will not be home": dict(intent="not_home"),
+    "4 to 6 in the evening": dict(slot="16-18", appliance_problem="Not spinning", landmark="near City Mall"),
+    "Come sometime after lunch": dict(slot_unclear=True),
+    "2 to 4 is fine": dict(slot="14-16", appliance_problem="Not heating", landmark="opposite Shivaji Park"),
+    "Please come 9 to 11": dict(slot="09-11", appliance_problem="Not draining", landmark="near State Bank ATM"),
+    "Okay, 11 to 1": dict(slot="11-13"),
+    "How much will": dict(intent="other", question="How much will the repair cost?"),
+    "फ्रिज ठंडा": dict(slot="14-16", appliance_problem="Not cooling", landmark="near Hanuman Mandir", question="What is the visit fee?", language="hi"),
+}
+
+
+def fake_extract(reply, *_):
+    return Reply(**EMPTY | next(v for k, v in REPLIES.items() if reply.startswith(k)))
+
+
+def fake_answer(question, _):
+    return Answer(answerable="visit fee" in question, answer="The visit fee is Rs 299.")
+
+
+@pytest.fixture(autouse=True)
+def fresh(monkeypatch):
+    monkeypatch.setenv("LANGSMITH_TRACING", "false")
+    monkeypatch.setattr(llm, "extract", fake_extract)
+    monkeypatch.setattr(rag, "answer", fake_answer)
+    db.reset()
