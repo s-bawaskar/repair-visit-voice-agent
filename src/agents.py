@@ -1,0 +1,153 @@
+from langgraph.runtime import Runtime
+
+from src import db, llm, rag, safety
+from src.config import MAX_DIALS, MAX_OFFERS, MAX_TURNS
+from src.messages import text
+from src.models import CallState
+from src.phone import Phone
+
+KEYS = {"1": "confirm", "2": "cancel", "3": "reschedule"}
+
+
+def _human(reason, phone=None, **extra):
+    if phone:
+        phone.tell("human")
+    return {"next": "human_handoff", "reason": reason, **extra}
+
+
+def _safety_exit(kind, visit, phone, heard, details):
+    phone.tell(kind)
+    if kind == "urgent":
+        return _human("Safety risk reported, needs an urgent call from a human", urgent=True, details={"appliance_problem": heard} | details)
+    db.block_calls(visit["customer_id"])
+    return _human("Customer asked not to be called again, human to settle the visit without calling", details=details)
+
+
+def calling_agent(s: CallState, runtime: Runtime[Phone]):
+    phone, visit, dials = runtime.context, s["visit"], s.get("dials", 0) + 1
+    if visit["do_not_call"]:
+        return _human("Customer is on the do-not-call list, no call was made")
+
+    phone.tell("menu", name=visit["name"], appliance=visit["appliance"])
+    heard = phone.listen()
+    kind = heard and safety.check(heard)
+    outcome = kind or KEYS.get(heard, "wrong_key" if heard else "no_answer")
+    db.save_response(visit["id"], dials, heard, outcome)
+
+    if kind:
+        return _safety_exit(kind, visit, phone, heard, {})
+    if outcome == "cancel":
+        db.release(visit["id"])
+        phone.tell("cancelled")
+        return {"next": "save_call", "status": "cancelled", "reason": "Customer pressed 2 to cancel, slot freed"}
+    if heard in KEYS:
+        prompt = text("confirm_ask", phone.lang, slot=visit["slot"]) if heard == "1" else text("reschedule_ask", phone.lang, slots=", ".join(db.open_slots()))
+        return {"next": "detail_agent", "key": heard, "prompt": prompt, "details": {}}
+    if outcome == "wrong_key":
+        phone.tell("wrong_key")
+    if dials < MAX_DIALS:
+        return {"next": "calling_agent", "dials": dials}
+    return _human(f"No valid response after {dials} attempts, last was {outcome.replace('_', ' ')}", phone if heard else None)
+
+
+def detail_agent(s: CallState, runtime: Runtime[Phone]):
+    phone, visit, turns = runtime.context, s["visit"], s.get("turns", 0) + 1
+    if turns > MAX_TURNS:
+        return _human("Details still incomplete after several tries", phone)
+
+    phone.say(s["prompt"])
+    heard = phone.listen()
+    if not heard:
+        return _human("Customer went silent before giving details")
+    if kind := safety.check(heard):
+        return _safety_exit(kind, visit, phone, heard, s["details"])
+    try:
+        reply = llm.extract(heard, visit["appliance"], visit["slot"], s["prompt"])
+    except Exception as error:
+        return _human(f"Could not understand the reply automatically ({type(error).__name__})", phone)
+
+    # New answers win, silence never erases an old one
+    details = s["details"] | {k: v for k, v in reply.model_dump().items() if v is not None}
+    if reply.intent == "not_home" or reply.slot_unclear:
+        details["slot"] = reply.slot
+    if reply.urgent or reply.intent == "stop_calls":
+        return _safety_exit("urgent" if reply.urgent else "stop_calls", visit, phone, heard, details)
+    if reply.intent == "cancel":
+        db.release(visit["id"])
+        phone.tell("cancelled")
+        return {"next": "save_call", "status": "cancelled", "reason": "Customer cancelled while giving details, slot freed", "details": details}
+
+    update = {"turns": turns, "details": details, "question": reply.question, "next": "faq_agent" if reply.question else "book_slot"}
+    if reply.intent == "not_home":
+        db.release(visit["id"])
+        phone.tell("released")
+        update |= {"key": "3", "visit": visit | {"slot": None}}
+    return update
+
+
+def faq_agent(s: CallState, runtime: Runtime[Phone]):
+    phone = runtime.context
+    try:
+        found = rag.answer(s["question"], phone.lang)
+    except Exception as error:
+        phone.tell("dont_know")
+        return _human(f"FAQ lookup failed ({type(error).__name__}): {s['question']}")
+    if found.answer:
+        phone.say(found.answer)
+    if found.answerable:
+        return {"next": "book_slot"}
+    phone.tell("dont_know")
+    return _human(f"Question not covered by the FAQ: {s['question']}")
+
+
+def book_slot(s: CallState, runtime: Runtime[Phone]):
+    phone, visit, details, moved = runtime.context, s["visit"], s["details"], s.get("moved", False)
+    keep_booked = s["key"] == "1" and not details["slot_unclear"]
+    slot = details.get("slot") or (visit["slot"] if keep_booked else None)
+
+    if slot and slot != visit["slot"]:
+        if db.book(visit["id"], slot, "Moved at the customer's request"):
+            visit, moved = visit | {"slot": slot}, True
+        else:
+            phone.tell("slot_full", slot=slot)
+            slot = None
+
+    if not slot:
+        options, offers = db.open_slots(), s.get("offers", 0)
+        if not options or offers >= MAX_OFFERS:
+            return _human("No clear open slot agreed after offering exact times", phone)
+        return {"next": "detail_agent", "offers": offers + 1, "prompt": text("offer", phone.lang, slots=", ".join(options)), "details": details | {"slot": None}}
+
+    update = {"visit": visit, "moved": moved, "details": details | {"slot": slot}}
+    for field in ("appliance_problem", "landmark"):
+        if not details.get(field):
+            return update | {"next": "detail_agent", "prompt": text(f"missing_{field}", phone.lang)}
+
+    phone.tell("done", slot=slot)
+    status, reason = ("rescheduled", f"Customer moved to {slot}, which was open") if moved else ("confirmed", f"Customer confirmed {slot} and gave full details")
+    return update | {"next": "save_call", "status": status, "reason": reason}
+
+
+def human_handoff(s: CallState):
+    print(f"  >> {'URGENT ' if s.get('urgent') else ''}HUMAN NEEDED: {s['reason']}")
+    return {"status": "needs_human"}
+
+
+def save_call(s: CallState, runtime: Runtime[Phone]):
+    db.save_call(s["visit"], s["status"], s["reason"], s.get("details", {}), runtime.context.log, s.get("urgent", False))
+    return {"transcript": runtime.context.log}
+
+
+def decision_agent(results):
+    for r in results:
+        choice = {"cancelled": "drop", "needs_human": "human"}.get(r["status"], "keep")
+        db.log_decision(choice, r["visit"]["name"], r["reason"], r["visit"]["id"], r.get("urgent", False))
+
+    for person in db.waiting():
+        options, wish = db.open_slots(), person["preferred_slot"]
+        slot = wish if wish in options else options[0] if options and not wish else None
+        if slot:
+            reason = f"Next on the waiting list and {'wanted ' + slot if wish else 'happy with any time'}"
+            db.log_decision("fill", person["name"], reason, db.place_waiting(person, slot, reason))
+        else:
+            db.log_decision("wait", person["name"], f"No technician is free at {wish}" if wish else "No slot is left tomorrow")
