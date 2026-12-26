@@ -1,0 +1,123 @@
+from datetime import datetime, timezone
+from functools import lru_cache
+
+import psycopg
+from psycopg.rows import dict_row
+from pymongo import MongoClient
+
+from src.config import DATA, SLOTS, TOMORROW, env
+
+VISITS_SQL = """
+SELECT v.id, v.appliance, s.slot, c.id AS customer_id, c.name, c.phone, c.language, c.do_not_call
+FROM visits v JOIN customers c ON c.id = v.customer_id JOIN schedule s ON s.visit_id = v.id
+WHERE s.visit_date = %s AND v.status = 'booked' ORDER BY v.id
+"""
+
+# Picks any free technician, or moves the visit if it already has a slot
+BOOK_SQL = """
+INSERT INTO schedule (visit_id, technician_id, visit_date, slot, reason)
+SELECT %(visit)s, t.id, %(day)s, %(slot)s, %(reason)s FROM technicians t
+WHERE NOT EXISTS (SELECT 1 FROM schedule s
+                  WHERE s.technician_id = t.id AND s.visit_date = %(day)s AND s.slot = %(slot)s)
+ORDER BY t.id LIMIT 1
+ON CONFLICT (visit_id) DO UPDATE
+SET technician_id = EXCLUDED.technician_id, slot = EXCLUDED.slot, reason = EXCLUDED.reason
+RETURNING technician_id
+"""
+
+SCHEDULE_SQL = """
+SELECT t.name AS technician, s.slot, c.name AS customer, v.appliance, v.status, s.reason
+FROM schedule s
+JOIN technicians t ON t.id = s.technician_id
+JOIN visits v ON v.id = s.visit_id
+JOIN customers c ON c.id = v.customer_id
+WHERE s.visit_date = %s
+ORDER BY t.name, s.slot
+"""
+
+
+@lru_cache
+def pg():
+    # Neon's pooler and prepared statements are not on speaking terms
+    return psycopg.connect(env("DATABASE_URL"), autocommit=True, row_factory=dict_row, prepare_threshold=None)
+
+
+@lru_cache
+def mongo():
+    return MongoClient(env("MONGO_URL"), serverSelectionTimeoutMS=8000)["shramii"]
+
+
+def query(sql, params=None):
+    cur = pg().execute(sql, params)
+    return cur.fetchall() if cur.description else []
+
+
+def reset():
+    pg().execute((DATA / "schema.sql").read_text("utf-8"))
+    psycopg.ClientCursor(pg()).execute((DATA / "seed.sql").read_text("utf-8"), {"tomorrow": TOMORROW})
+    mongo().calls.drop()
+    mongo().decisions.drop()
+
+
+def visits():
+    return query(VISITS_SQL, (TOMORROW,))
+
+
+def open_slots():
+    taken = {r["slot"]: r["n"] for r in query("SELECT slot, count(*) AS n FROM schedule WHERE visit_date = %s GROUP BY slot", (TOMORROW,))}
+    technicians = query("SELECT count(*) AS n FROM technicians")[0]["n"]
+    return [s for s in SLOTS if taken.get(s, 0) < technicians]
+
+
+def book(visit_id, slot, reason):
+    try:
+        return bool(query(BOOK_SQL, {"visit": visit_id, "day": TOMORROW, "slot": slot, "reason": reason}))
+    except psycopg.errors.UniqueViolation:
+        # Someone else was faster, the database is the referee
+        return False
+
+
+def release(visit_id):
+    query("DELETE FROM schedule WHERE visit_id = %s", (visit_id,))
+
+
+def save_response(visit_id, attempt, raw_input, outcome):
+    query("INSERT INTO call_responses (visit_id, attempt, raw_input, outcome) VALUES (%s, %s, %s, %s)", (visit_id, attempt, raw_input, outcome))
+
+
+def block_calls(customer_id):
+    query("UPDATE customers SET do_not_call = TRUE WHERE id = %s", (customer_id,))
+
+
+def save_call(visit, status, reason, details, transcript, urgent=False):
+    query("UPDATE visits SET status = %s, problem = %s, landmark = %s WHERE id = %s",
+          (status, details.get("appliance_problem"), details.get("landmark"), visit["id"]))
+    query("UPDATE schedule SET reason = %s WHERE visit_id = %s", (reason, visit["id"]))
+    mongo().calls.insert_one({"visit_id": visit["id"], "customer": visit["name"], "status": status, "reason": reason, "urgent": urgent,
+                              "extracted": details, "transcript": transcript, "at": datetime.now(timezone.utc)})
+
+
+def waiting():
+    return query("SELECT w.*, c.name FROM waiting_list w JOIN customers c ON c.id = w.customer_id WHERE NOT placed AND NOT do_not_call ORDER BY w.id")
+
+
+def place_waiting(person, slot, reason):
+    # All or nothing, half a booking helps nobody
+    with pg().transaction():
+        visit = query("INSERT INTO visits (customer_id, appliance, status) VALUES (%s, %s, 'from_waiting_list') RETURNING id", (person["customer_id"], person["appliance"]))[0]["id"]
+        if not book(visit, slot, reason):
+            raise RuntimeError(f"Slot {slot} vanished while filling it")
+        query("UPDATE waiting_list SET placed = TRUE WHERE id = %s", (person["id"],))
+    return visit
+
+
+def log_decision(choice, name, reason, visit_id=None, urgent=False):
+    mongo().decisions.insert_one({"visit_id": visit_id, "customer": name, "choice": choice, "reason": reason, "urgent": urgent, "at": datetime.now(timezone.utc)})
+
+
+def schedule():
+    return query(SCHEDULE_SQL, (TOMORROW,))
+
+
+def human_cases():
+    return list(mongo().decisions.find({"choice": "human"}, {"_id": 0, "at": 0}).sort("urgent", -1))
