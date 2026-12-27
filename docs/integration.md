@@ -61,4 +61,11 @@ The platform stays the owner of customers and bookings. The agent keeps the tabl
 | Worker crashes mid-call | A LangGraph checkpointer in PostgreSQL restores the state |
 | MongoDB is down | The outcome is safe in PostgreSQL, and the transcript is queued and written later |
 
+## Passing a live call to a human
+
+1. The agent says it is connecting a team member, plays hold music and creates a `handoffs` row with the reason, transcript and extracted JSON.
+2. The telephony API moves the customer into a conference room and dials the next free person, urgent cases first.
+3. That person hears a short spoken summary, joins the room and talks to the customer. The agent leaves.
+4. If nobody picks up within 30 seconds, the agent promises a call back and the case stays in the queue.
+
 **Privacy:** call only within permitted hours, check `do_not_call` before every dial, mask phone numbers in logs and traces, and delete transcripts after a fixed period.

@@ -20,12 +20,15 @@ flowchart TD
   S([Start]) --> CA[calling_agent]
   CA -->|wrong key or no answer, first time| CA
   CA -->|1 or 3| DA[detail_agent]
-  CA -->|2| SV[save_call]
+  CA -->|2| CN[cancel_agent]
+  CN -->|no time, offer another slot| DA
+  CN -->|price or complicated| HH
+  CN -->|simple or not shared| SV[save_call]
   CA -->|attempts used, urgent or do not call| HH[human_handoff]
   DA -->|question| FA[faq_agent]
   DA -->|details| BS[book_slot]
   DA -->|urgent, silent or LLM down| HH
-  DA -->|cancels| SV
+  DA -->|cancels| CN
   FA -->|answered| BS
   FA -->|not in FAQ| HH
   BS -->|detail missing, slot vague or full| DA
@@ -38,6 +41,7 @@ flowchart TD
 |---|---|---|
 | `calling_agent` | Plays the menu, reads the key, saves every response | No |
 | `detail_agent` | Turns a free-text reply into the `Reply` JSON | Yes |
+| `cancel_agent` | Asks why the customer is cancelling, then cancels, offers a new time or hands off | Yes |
 | `faq_agent` | Finds the 3 closest facts in pgvector and answers only from them | Yes |
 | `book_slot` | Checks the database and books, or offers open slots | No |
 | `human_handoff` | Marks the case for a human without blocking other calls | No |

@@ -41,6 +41,7 @@ python -m src.main run
 | `python -m src.main call 4` | Runs one scripted call |
 | `python -m src.main call 4 --live` | You play the customer |
 | `python -m src.main call 9 --speak` | Plays the call aloud, also works with `--live` |
+| `python -m src.main call 4 --voice` | Talk to the agent: speak, press Enter, and it answers aloud |
 | `python -m src.main call 3 --drop-line` | Forces an error, for the failed trace |
 | `python -m pytest` | Runs the tests on the databases in `.env`, with a fake LLM |
 
@@ -59,6 +60,17 @@ Each visit can be called once, so run `reset` before calling it again. The tests
 | 7 | "How much will the repair cost?" | Says it does not know, then human |
 | 8 | "Do not call me again" | Ends the call and saves a flag that blocks later calls. Human settles the visit |
 
+### When a customer cancels
+
+The agent asks for the reason, and sharing it is optional.
+
+| Reason | What the system does |
+|---|---|
+| No time, travelling, bad slot | Frees the slot and offers another time. If they refuse, it cancels |
+| Too expensive | Holds the slot and passes it to a human |
+| Complaint, dispute or anything complicated | Holds the slot and passes it to a human |
+| Already fixed, sold, or prefers not to say | Cancels and frees the slot |
+
 ## Project layout
 
 | File | Role |
@@ -71,7 +83,7 @@ Each visit can be called once, so run `reset` before calling it again. The tests
 | `src/db.py` | All SQL and MongoDB access |
 | `src/models.py` | JSON schema for replies, and the call state |
 | `src/messages.py` | Everything the agent says, in both languages |
-| `src/speech.py` | Optional Indian English and Hindi voices, free and without a key |
+| `src/speech.py` | Optional voice: speaks with free Indian voices, listens with Groq Whisper |
 | `src/phone.py` | Simulated phone line and transcript |
 
 ## Design choices
@@ -152,7 +164,8 @@ To produce all the final outputs, run `reset`, `call 9`, `call 3 --drop-line`, `
 
 ## Known limits
 
-- The agent can speak, but the customer's side is typed or scripted, not spoken.
-- `--speak` sends the call text to Microsoft's online voice service, so use it with mock data only.
+- Voice works on your own microphone and speakers, not over a phone line.
+- A human handoff creates a case with the reason and transcript. Joining a human to a live call needs a telephony provider, as shown in the [integration design](docs/integration.md).
+- `--speak` sends call text to Microsoft's online voice service and `--voice` also sends your recording to Groq, so use mock data only.
 - Customers can move to tomorrow or the day after. Any other date goes to a human.
 - The tests use a fake LLM, so they check the logic and databases, not how well the model understands Hindi.
