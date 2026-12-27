@@ -141,8 +141,8 @@ The shape stored in `calls`, with the transcript shortened:
 
 With `LANGSMITH_TRACING=true`, every run is traced to the `shramii-voice-agent` project.
 
-- **Successful trace:** `python -m src.main call 9`, a Hindi reply with a question answered by RAG
-- **Failed trace:** `python -m src.main call 3 --drop-line`, a deliberate error that simulates a dropped line
+- **[Successful trace](https://aws.smith.langchain.com/public/58474f1e-94f4-492a-926a-44df32b7aa76/r):** `python -m src.main call 9`, a Hindi reply with a question answered by RAG
+- **[Failed trace](https://aws.smith.langchain.com/public/e061bacf-94da-4fc4-86a1-b36466bc82b9/r):** `python -m src.main call 3 --drop-line`, a deliberate error that simulates a dropped line
 
 A human handoff is a normal result, so it appears as a success in LangSmith.
 
