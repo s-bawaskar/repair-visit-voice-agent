@@ -2,6 +2,9 @@
 
 Calls customers to confirm tomorrow's appliance repair visits, collects details in Hindi or English, and builds the technician schedule. It is a text simulation that uses mock data only and never dials a real number.
 
+![Architecture](docs/architecture.png)
+
+- [Editable architecture diagram](docs/architecture.excalidraw), opens in [Excalidraw](https://excalidraw.com)
 - [Flow diagram](docs/flow.md)
 - [Integration design](docs/integration.md)
 - [Demo script](docs/demo-script.md)
