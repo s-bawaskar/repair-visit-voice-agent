@@ -14,11 +14,12 @@ def _next(state):
 
 def build_call_graph():
     g = StateGraph(CallState, context_schema=Phone)
-    for node in (agents.calling_agent, agents.detail_agent, agents.faq_agent, agents.book_slot, agents.human_handoff, agents.save_call):
+    for node in (agents.calling_agent, agents.detail_agent, agents.cancel_agent, agents.faq_agent, agents.book_slot, agents.human_handoff, agents.save_call):
         g.add_node(node.__name__, node)
     g.add_edge(START, "calling_agent")
-    g.add_conditional_edges("calling_agent", _next, ["calling_agent", "detail_agent", "human_handoff", "save_call"])
-    g.add_conditional_edges("detail_agent", _next, ["faq_agent", "book_slot", "human_handoff", "save_call"])
+    g.add_conditional_edges("calling_agent", _next, ["calling_agent", "detail_agent", "cancel_agent", "human_handoff"])
+    g.add_conditional_edges("detail_agent", _next, ["faq_agent", "book_slot", "cancel_agent", "human_handoff"])
+    g.add_conditional_edges("cancel_agent", _next, ["detail_agent", "human_handoff", "save_call"])
     g.add_conditional_edges("faq_agent", _next, ["book_slot", "human_handoff"])
     g.add_conditional_edges("book_slot", _next, ["detail_agent", "human_handoff", "save_call"])
     g.add_edge("human_handoff", "save_call")

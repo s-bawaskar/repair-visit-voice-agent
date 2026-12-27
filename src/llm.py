@@ -5,7 +5,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
 
 from src.config import DAYS, env
-from src.models import Answer, Reply
+from src.models import Answer, CancelReason, Reply
 
 EXTRACT = ChatPromptTemplate.from_messages([
     ("system", """You turn a customer's phone reply into JSON for an appliance repair service.
@@ -29,6 +29,12 @@ Context:
 ])
 
 
+REASON = ChatPromptTemplate.from_messages([
+    ("system", "A customer is cancelling a home appliance repair visit and was asked why. Classify the reply, which may be Hindi, English or Hinglish."),
+    ("human", "{reply}"),
+])
+
+
 # Groq answers first, Gemini covers when Groq needs a nap
 @lru_cache
 def _model(schema):
@@ -40,6 +46,10 @@ def _model(schema):
 def extract(reply, appliance, booked, prompt):
     dates = {day: f"{date:%A %d %B}" for day, date in DAYS.items()}
     return (EXTRACT | _model(Reply)).invoke(dates | {"reply": reply, "appliance": appliance, "booked": booked, "prompt": prompt})
+
+
+def cancel_reason(reply):
+    return (REASON | _model(CancelReason)).invoke({"reply": reply})
 
 
 def answer(question, context, lang):

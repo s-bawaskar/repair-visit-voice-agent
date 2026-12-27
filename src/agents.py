@@ -43,9 +43,7 @@ def calling_agent(s: CallState, runtime: Runtime[Phone]):
     if kind:
         return _safety_exit(kind, visit, phone, heard, {})
     if outcome == "cancel":
-        db.release(visit["id"])
-        phone.tell("cancelled")
-        return {"next": "save_call", "status": "cancelled", "reason": "Customer pressed 2 to cancel, slot freed"}
+        return {"next": "cancel_agent", "key": heard, "details": {}}
     if heard in KEYS:
         prompt = text("confirm_ask", phone.lang, slot=visit["slot"]) if heard == "1" else text("reschedule_ask", phone.lang, slots=_open_options(phone.lang))
         return {"next": "detail_agent", "key": heard, "prompt": prompt, "details": {}}
@@ -56,6 +54,42 @@ def calling_agent(s: CallState, runtime: Runtime[Phone]):
     return _human(f"No valid response after {dials} attempts, last was {outcome.replace('_', ' ')}", phone if heard else None)
 
 
+def _cancel(visit, phone, why, details):
+    db.release(visit["id"])
+    phone.tell("cancelled")
+    return {"next": "save_call", "status": "cancelled", "reason": f"Customer cancelled: {why}", "details": details}
+
+
+def cancel_agent(s: CallState, runtime: Runtime[Phone]):
+    phone, visit, details = runtime.context, s["visit"], s["details"]
+    if why := s.get("cancel_reason"):
+        return _cancel(visit, phone, f"{why}, and did not want another time", details)
+
+    phone.tell("ask_reason")
+    heard = phone.listen()
+    if not heard:
+        return _cancel(visit, phone, "no reason shared", details)
+    if kind := safety.check(heard):
+        return _safety_exit(kind, visit, phone, heard, details)
+    try:
+        why = llm.cancel_reason(heard)
+    except Exception:
+        # Pressing 2 was clear enough, no AI needed to respect it
+        return _cancel(visit, phone, "reason could not be read automatically", details | {"cancel_words": heard})
+
+    details = details | {"cancel_category": why.category, "cancel_summary": why.summary}
+    if why.category == "no_time":
+        db.release(visit["id"])
+        prompt = text("suggest_reschedule", phone.lang, slots=_open_options(phone.lang))
+        return {"next": "detail_agent", "key": "3", "visit": visit | {"day": None, "slot": None}, "details": details, "cancel_reason": why.summary, "prompt": prompt}
+    if why.category == "price":
+        phone.tell("price_concern")
+        return _human(f"Wants to cancel over price: {why.summary}", details=details)
+    if why.category == "complicated":
+        return _human(f"Wants to cancel, needs a person: {why.summary}", phone, details=details)
+    return _cancel(visit, phone, why.summary, details)
+
+
 def detail_agent(s: CallState, runtime: Runtime[Phone]):
     phone, visit, turns = runtime.context, s["visit"], s.get("turns", 0) + 1
     if turns > MAX_TURNS:
@@ -64,7 +98,8 @@ def detail_agent(s: CallState, runtime: Runtime[Phone]):
     phone.say(s["prompt"])
     heard = phone.listen()
     if not heard:
-        return _human("Customer went silent before giving details")
+        # They already asked to cancel, silence is not a change of heart
+        return {"next": "cancel_agent"} if s.get("cancel_reason") else _human("Customer went silent before giving details")
     if kind := safety.check(heard):
         return _safety_exit(kind, visit, phone, heard, s["details"])
     try:
@@ -82,9 +117,7 @@ def detail_agent(s: CallState, runtime: Runtime[Phone]):
     if reply.urgent or reply.intent == "stop_calls":
         return _safety_exit("urgent" if reply.urgent else "stop_calls", visit, phone, heard, details)
     if reply.intent == "cancel":
-        db.release(visit["id"])
-        phone.tell("cancelled")
-        return {"next": "save_call", "status": "cancelled", "reason": "Customer cancelled while giving details, slot freed", "details": details}
+        return {"next": "cancel_agent", "details": details}
 
     update = {"turns": turns, "details": details, "question": reply.question, "next": "faq_agent" if reply.question else "book_slot"}
     if reply.intent == "not_home":

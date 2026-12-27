@@ -34,6 +34,37 @@ def test_wrong_key_can_recover():
     assert call(1, ["7", "2"])["status"] == "cancelled"
 
 
+@pytest.mark.parametrize("reply", ["It started working again", "I would rather not say", None])
+def test_simple_or_private_reasons_just_cancel(reply):
+    assert call(10, ["2", reply])["status"] == "cancelled" and slot_of(10) is None
+
+
+@pytest.mark.parametrize("reply", ["It is too expensive", "Last technician was rude"])
+def test_price_or_complicated_cancels_go_to_human_with_the_slot_held(reply):
+    result = call(10, ["2", reply])
+    assert result["status"] == "needs_human" and reply in result["reason"] and slot_of(10) == "14-16"
+
+
+def test_busy_customer_is_offered_another_time():
+    result = call(10, ["2", "I am too busy", "Day after tomorrow, 4 to 6"])
+    assert result["status"] == "rescheduled" and slot_of(10, "day_after") == "16-18" and slot_of(10) is None
+
+
+@pytest.mark.parametrize("reply", ["No, cancel it", None])
+def test_busy_customer_can_still_cancel(reply):
+    result = call(10, ["2", "I am too busy", reply])
+    assert result["status"] == "cancelled" and sum("may I know the reason" in line["text"] for line in result["transcript"]) == 1
+
+
+def test_burning_smell_while_cancelling_is_urgent():
+    assert call(10, ["2", "There is a burning smell"])["urgent"]
+
+
+def test_cancel_still_works_without_the_llm(monkeypatch):
+    monkeypatch.setattr(llm, "cancel_reason", lambda *_: 1 / 0)
+    assert call(10, ["2", "It started working again"])["status"] == "cancelled"
+
+
 def test_case_2_no_answer_is_saved_and_slot_held():
     assert call(2)["status"] == "needs_human"
     assert outcomes(2) == ["no_answer", "no_answer"] and slot_of(2) == "09-11"

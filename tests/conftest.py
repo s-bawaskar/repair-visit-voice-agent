@@ -1,7 +1,7 @@
 import pytest
 
 from src import db, llm, rag
-from src.models import Answer, Reply
+from src.models import Answer, CancelReason, Reply
 
 EMPTY = dict(intent="details", appliance_problem=None, landmark=None, day=None, slot=None, slot_unclear=False, urgent=False, question=None, language="en")
 
@@ -10,6 +10,7 @@ REPLIES = {
     "Actually, I will not be home": dict(intent="not_home"),
     "Day after tomorrow, 4 to 6": dict(day="day_after", slot="16-18", appliance_problem="Not spinning", landmark="near City Mall"),
     "4 to 6 is fine": dict(slot="16-18", appliance_problem="Not spinning", landmark="near City Mall"),
+    "No, cancel": dict(intent="cancel"),
     "Tomorrow": dict(day="tomorrow"),
     "Come Friday": dict(day="other", slot="14-16"),
     "Not home, come next week": dict(intent="not_home", day="other"),
@@ -27,6 +28,13 @@ def fake_extract(reply, *_):
     return Reply(**EMPTY | next(v for k, v in REPLIES.items() if reply.startswith(k)))
 
 
+REASONS = {"It started working": "simple", "I am too busy": "no_time", "It is too expensive": "price", "Last technician was rude": "complicated", "I would rather not say": "not_shared"}
+
+
+def fake_cancel_reason(reply):
+    return CancelReason(category=next(v for k, v in REASONS.items() if reply.startswith(k)), summary=reply)
+
+
 def fake_answer(question, _):
     return Answer(answerable="visit fee" in question, answer="The visit fee is Rs 299.")
 
@@ -35,5 +43,6 @@ def fake_answer(question, _):
 def fresh(monkeypatch):
     monkeypatch.setenv("LANGSMITH_TRACING", "false")
     monkeypatch.setattr(llm, "extract", fake_extract)
+    monkeypatch.setattr(llm, "cancel_reason", fake_cancel_reason)
     monkeypatch.setattr(rag, "answer", fake_answer)
     db.reset()

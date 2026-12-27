@@ -7,6 +7,18 @@ MESSAGES = {
     },
     "wrong_key": {"en": "Sorry, that is not a valid choice.", "hi": "माफ़ कीजिए, यह विकल्प सही नहीं है।"},
     "cancelled": {"en": "Your visit is cancelled. Thank you for telling us.", "hi": "आपकी विज़िट रद्द कर दी गई है। बताने के लिए धन्यवाद।"},
+    "ask_reason": {
+        "en": "Sure, I can cancel it. If you are comfortable sharing, may I know the reason?",
+        "hi": "ज़रूर, मैं इसे रद्द कर सकती हूँ। अगर आप बताना चाहें, तो क्या मैं कारण जान सकती हूँ?",
+    },
+    "suggest_reschedule": {
+        "en": "I understand. Would another time suit you better? Open slots: {slots}. If not, just say cancel.",
+        "hi": "मैं समझती हूँ। क्या कोई और समय ठीक रहेगा? खाली समय: {slots}। नहीं तो बस रद्द कह दीजिए।",
+    },
+    "price_concern": {
+        "en": "I understand, the price matters. I will forward this to a team member who can go through it with you.",
+        "hi": "मैं समझती हूँ, कीमत ज़रूरी है। मैं यह हमारी टीम को भेज रही हूँ, वे आपसे इस पर बात करेंगे।",
+    },
     "confirm_ask": {
         "en": "Thank you, you are booked for tomorrow {slot}. Please tell me the appliance problem, a landmark near your home and your preferred time slot.",
         "hi": "धन्यवाद, आपका समय कल {slot} है। कृपया खराबी, घर के पास का लैंडमार्क और पसंदीदा समय बताइए।",
@@ -33,7 +45,7 @@ MESSAGES = {
         "hi": "नमस्ते {name}, आपके {appliance} की रिपेयर के लिए कल {slot} का समय खाली हुआ है। यह समय लेने के लिए 1 दबाएँ। मना करने के लिए 2 दबाएँ।",
     },
     "declined": {"en": "No problem, thank you for telling us.", "hi": "कोई बात नहीं, बताने के लिए धन्यवाद।"},
-    "human": {"en": "I will pass this to a team member who will help you.", "hi": "मैं यह हमारी टीम को भेज रहा हूँ, वे आपकी मदद करेंगे।"},
+    "human": {"en": "I will pass this to a team member who will help you.", "hi": "मैं यह हमारी टीम को भेज रही हूँ, वे आपकी मदद करेंगे।"},
 }
 
 

@@ -5,7 +5,7 @@ from pydantic import BaseModel, Field
 
 # Every field is required because Groq strict mode has trust issues
 class Reply(BaseModel):
-    intent: Literal["details", "not_home", "cancel", "stop_calls", "other"] = Field(description="not_home means they cannot be there at the booked time")
+    intent: Literal["details", "not_home", "cancel", "stop_calls", "other"] = Field(description="cancel includes refusing an offer of a new time. not_home means they cannot be there at the booked time")
     appliance_problem: str | None = Field(description="Short English summary of the fault, null if not said")
     landmark: str | None = Field(description="Address landmark in Latin script, null if not said")
     day: Literal["tomorrow", "day_after", "other"] | None = Field(description="Day they want the visit, other for any different day including today, null if not said. Never the day they say they cannot make")
@@ -21,6 +21,11 @@ class Answer(BaseModel):
     answer: str = Field(description="One or two short sentences in the requested language, using only facts in the context")
 
 
+class CancelReason(BaseModel):
+    category: Literal["no_time", "price", "simple", "not_shared", "complicated"] = Field(description="no_time for busy, away or a bad slot. price for cost worries. simple when nothing is left to solve, such as already fixed or sold. not_shared if they decline to say. complicated for complaints, disputes, mixed or unclear reasons")
+    summary: str = Field(description="The reason in a few English words")
+
+
 class CallState(TypedDict, total=False):
     visit: dict
     next: str
@@ -31,6 +36,7 @@ class CallState(TypedDict, total=False):
     moved: bool
     prompt: str
     details: dict
+    cancel_reason: str
     question: str | None
     status: str
     reason: str
