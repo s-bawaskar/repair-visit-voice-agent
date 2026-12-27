@@ -10,9 +10,10 @@ from groq import Groq
 from src.config import env
 
 VOICES = {
-    "agent": {"en": "en-IN-NeerjaNeural", "hi": "hi-IN-SwaraNeural"},
+    "agent": {"en": "en-IN-NeerjaExpressiveNeural", "hi": "hi-IN-SwaraNeural"},
     "customer": {"en": "en-IN-PrabhatNeural", "hi": "hi-IN-MadhurNeural"},
 }
+SPEED = {"en": "+5%", "hi": "+0%"}
 
 RATE = 16000
 QUIET = 500
@@ -27,7 +28,7 @@ def _length(sound):
 
 def speak(who, words, lang):
     try:
-        chunks = edge_tts.Communicate(words, VOICES[who][lang]).stream_sync()
+        chunks = edge_tts.Communicate(words, VOICES[who][lang], rate=SPEED[lang]).stream_sync()
         audio = b"".join(c["data"] for c in chunks if c["type"] == "audio")
         length = _length(miniaudio.decode(audio))
         with miniaudio.PlaybackDevice() as speaker:

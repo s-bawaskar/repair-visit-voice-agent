@@ -249,7 +249,7 @@ def test_silence_is_not_sent_for_transcription():
 
 
 def test_call_continues_without_sound(monkeypatch):
-    monkeypatch.setattr(speech.edge_tts, "Communicate", lambda *_: 1 / 0)
+    monkeypatch.setattr(speech.edge_tts, "Communicate", lambda *_, **__: 1 / 0)
     phone = Phone("en", ["2"], speak=True)
     phone.tell("cancelled")
     assert phone.listen() == "2" and len(phone.log) == 2
