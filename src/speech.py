@@ -14,29 +14,25 @@ VOICES = {
     "customer": {"en": "en-IN-PrabhatNeural", "hi": "hi-IN-MadhurNeural"},
 }
 
-# Nobody says "fourteen dash sixteen" on the phone
-SPOKEN = {"09-11": {"en": "9 to 11", "hi": "9 से 11"}, "11-13": {"en": "11 to 1", "hi": "11 से 1"},
-          "14-16": {"en": "2 to 4", "hi": "2 से 4"}, "16-18": {"en": "4 to 6", "hi": "4 से 6"}}
-
-
 RATE = 16000
 QUIET = 500
 KEY_WORDS = {"one": "1", "two": "2", "three": "3", "seven": "7", "ek": "1", "do": "2", "teen": "3", "एक": "1", "दो": "2", "तीन": "3"}
 
 
-def spoken(words, lang):
-    for slot, names in SPOKEN.items():
-        words = words.replace(slot, names[lang])
-    return words
+def _length(sound):
+    # Voices love a dramatic pause at the end, we do not
+    last = next((i for i in range(len(sound.samples) - 1, 0, -1) if abs(sound.samples[i]) > QUIET), 0)
+    return last / sound.nchannels / sound.sample_rate + 0.2
 
 
 def speak(who, words, lang):
     try:
-        chunks = edge_tts.Communicate(spoken(words, lang), VOICES[who][lang]).stream_sync()
+        chunks = edge_tts.Communicate(words, VOICES[who][lang]).stream_sync()
         audio = b"".join(c["data"] for c in chunks if c["type"] == "audio")
+        length = _length(miniaudio.decode(audio))
         with miniaudio.PlaybackDevice() as speaker:
             speaker.start(miniaudio.stream_memory(audio))
-            time.sleep(miniaudio.decode(audio).duration + 0.3)
+            time.sleep(length)
     except Exception as error:
         # Lost its voice, not its job
         print(f"  (no sound: {type(error).__name__})")

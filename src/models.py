@@ -12,7 +12,7 @@ class Reply(BaseModel):
     slot: Literal["09-11", "11-13", "14-16", "16-18"] | None = Field(description="Only when the reply clearly matches exactly one slot")
     slot_unclear: bool = Field(description="True if a time was mentioned but it does not match exactly one slot")
     urgent: bool = Field(description="True for burning smell, smoke, sparks, shock, fire or gas leak")
-    question: str | None = Field(description="Customer question in English, null if none")
+    question: str | None = Field(description="Customer question about the service in English, null if none. Asking whether a time is okay is not a question")
     language: Literal["en", "hi"] = Field(description="hi for Hindi or Hinglish")
 
 

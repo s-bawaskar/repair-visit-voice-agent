@@ -1,4 +1,5 @@
 import json
+import re
 
 import psycopg
 import pytest
@@ -117,7 +118,7 @@ def test_vague_twice_goes_to_human():
 def test_case_5_full_slot_gets_alternatives():
     call(3)
     result = call(5)
-    assert any("09-11 tomorrow is already full" in line["text"] for line in result["transcript"])
+    assert any("tomorrow, 9 AM to 11 AM, is already full" in line["text"] for line in result["transcript"])
     assert result["status"] == "rescheduled" and slot_of(5) == "11-13"
 
 
@@ -208,8 +209,18 @@ def test_safety_words(words, kind):
     assert safety.check(words) == kind
 
 
-def test_slots_are_spoken_naturally():
-    assert speech.spoken("tomorrow 14-16", "en") == "tomorrow 2 to 4" and speech.spoken("कल 09-11 बजे", "hi") == "कल 9 से 11 बजे"
+def test_agent_never_says_raw_slots():
+    for visit_id in range(3, 11):
+        talk = " ".join(line["text"] for line in call(visit_id)["transcript"] if line["who"] == "agent")
+        assert not re.search(r"\d\d-\d\d", talk)
+
+
+def test_new_time_is_confirmed_before_the_next_question():
+    result = call(10, ["2", "I am too busy", "Tomorrow 4 to 6 please"])
+    offer = next(line["text"] for line in result["transcript"] if "We can also come" in line["text"])
+    assert "tomorrow 4 PM to 6 PM" in offer and "2 PM to 4 PM" not in offer
+    assert "Your time is confirmed for tomorrow, 4 PM to 6 PM. What is the problem" in " ".join(line["text"] for line in result["transcript"])
+    assert result["status"] == "needs_human" and slot_of(10) == "16-18"
 
 
 @pytest.mark.parametrize("words, key", [("One.", "1"), ("Press 2", "2"), ("दो।", "2"), ("3", "3"), ("Come at 2", "Come at 2")])

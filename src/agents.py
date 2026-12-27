@@ -1,8 +1,8 @@
 from langgraph.runtime import Runtime
 
 from src import db, llm, rag, safety
-from src.config import DAYS, MAX_DIALS, MAX_OFFERS, MAX_TURNS
-from src.messages import DAY_NAMES, text
+from src.config import DAYS, MAX_DIALS, MAX_OFFERS, MAX_TURNS, SLOTS
+from src.messages import ANY_TIME, DAY_NAMES, OR, TIMES, text
 from src.models import CallState
 from src.phone import Phone
 
@@ -10,9 +10,13 @@ KEYS = {"1": "confirm", "2": "cancel", "3": "reschedule"}
 OFFER_KEYS = {"1": "accept", "2": "decline"}
 
 
-def _open_options(lang):
-    slots = {day: db.open_slots(day) for day in DAYS}
-    return "; ".join(f"{DAY_NAMES[day][lang]} {', '.join(free)}" for day, free in slots.items() if free)
+def _open_options(lang, skip=None):
+    days = []
+    for day in DAYS:
+        if free := [slot for slot in db.open_slots(day) if (day, slot) != skip]:
+            times = ANY_TIME[lang] if len(free) == len(SLOTS) else OR[lang].join(TIMES[slot][lang] for slot in free)
+            days.append(f"{DAY_NAMES[day][lang]} {times}")
+    return f",{OR[lang]}".join(days)
 
 
 def _human(reason, phone=None, **extra):
@@ -80,7 +84,8 @@ def cancel_agent(s: CallState, runtime: Runtime[Phone]):
     details = details | {"cancel_category": why.category, "cancel_summary": why.summary}
     if why.category == "no_time":
         db.release(visit["id"])
-        prompt = text("suggest_reschedule", phone.lang, slots=_open_options(phone.lang))
+        # Offering the time they just refused would be awkward
+        prompt = text("suggest_reschedule", phone.lang, slots=_open_options(phone.lang, (visit["day"], visit["slot"])))
         return {"next": "detail_agent", "key": "3", "visit": visit | {"day": None, "slot": None}, "details": details, "cancel_reason": why.summary, "prompt": prompt}
     if why.category == "price":
         phone.tell("price_concern")
@@ -99,7 +104,7 @@ def detail_agent(s: CallState, runtime: Runtime[Phone]):
     heard = phone.listen()
     if not heard:
         # They already asked to cancel, silence is not a change of heart
-        return {"next": "cancel_agent"} if s.get("cancel_reason") else _human("Customer went silent before giving details")
+        return {"next": "cancel_agent"} if s.get("cancel_reason") and not s.get("moved") else _human("Customer went silent before giving details")
     if kind := safety.check(heard):
         return _safety_exit(kind, visit, phone, heard, s["details"])
     try:
@@ -143,7 +148,7 @@ def faq_agent(s: CallState, runtime: Runtime[Phone]):
 
 
 def book_slot(s: CallState, runtime: Runtime[Phone]):
-    phone, visit, details, moved = runtime.context, s["visit"], s["details"], s.get("moved", False)
+    phone, visit, details, moved, said = runtime.context, s["visit"], s["details"], s.get("moved", False), ""
     day = details.get("day") or visit["day"]
     if day == "other":
         return _human("Customer wants a date outside the next two days", phone)
@@ -155,6 +160,7 @@ def book_slot(s: CallState, runtime: Runtime[Phone]):
     if slot and (day, slot) != (visit["day"], visit["slot"]):
         if db.book(visit["id"], day, slot, "Moved at the customer's request"):
             visit, moved = visit | {"day": day, "slot": slot}, True
+            said = text("slot_set", phone.lang, day=DAY_NAMES[day][phone.lang], slot=slot) + " "
         else:
             phone.tell("slot_full", day=DAY_NAMES[day][phone.lang], slot=slot)
             slot = None
@@ -168,7 +174,7 @@ def book_slot(s: CallState, runtime: Runtime[Phone]):
     update = {"visit": visit, "moved": moved, "details": details | {"day": day, "slot": slot}}
     for field in ("appliance_problem", "landmark"):
         if not details.get(field):
-            return update | {"next": "detail_agent", "prompt": text(f"missing_{field}", phone.lang)}
+            return update | {"next": "detail_agent", "prompt": said + text(f"missing_{field}", phone.lang)}
 
     phone.tell("done", day=DAY_NAMES[day][phone.lang], slot=slot)
     when = f"{DAY_NAMES[day]['en']} {slot}"

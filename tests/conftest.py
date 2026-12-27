@@ -11,6 +11,7 @@ REPLIES = {
     "Day after tomorrow, 4 to 6": dict(day="day_after", slot="16-18", appliance_problem="Not spinning", landmark="near City Mall"),
     "4 to 6 is fine": dict(slot="16-18", appliance_problem="Not spinning", landmark="near City Mall"),
     "No, cancel": dict(intent="cancel"),
+    "Tomorrow 4 to 6 please": dict(day="tomorrow", slot="16-18"),
     "Tomorrow": dict(day="tomorrow"),
     "Come Friday": dict(day="other", slot="14-16"),
     "Not home, come next week": dict(intent="not_home", day="other"),
