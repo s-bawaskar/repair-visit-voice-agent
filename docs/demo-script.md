@@ -3,7 +3,7 @@
 | Time | Show | Say |
 |---|---|---|
 | 0:00 | [flow.md](flow.md) | Three agents, one graph per call, and a human handoff that never blocks the queue |
-| 0:25 | `python -m src.main reset` then `run` | 10 calls cover the 8 test cases, plus a Hindi confirm and a cancel |
+| 0:25 | `python -m src.main reset` then `run` | 10 visit calls cover the 8 test cases, a Hindi confirm and a cancel, then 3 offer calls go to the waiting list |
 | 1:10 | Cases 3, 4, 5 and 6 in the output | A changed mind frees the slot, vague times are not guessed, full slots are checked, burning smell is urgent |
 | 1:45 | Schedule in the Neon SQL editor, using the query in the README | One waiting customer declined, so the next was called and accepted |
 | 2:05 | One `calls` document and the human query in Atlas | Transcript and extracted JSON sit together |

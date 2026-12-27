@@ -23,6 +23,7 @@ flowchart LR
 | Platform to agent | `GET /v1/visits/{id}/call` | Status, reason and extracted JSON |
 | Human desk to agent | `POST /v1/handoffs/{id}/resolve` | Record the human's decision |
 | Agent to platform | `GET /visits?date=` | Load visits, technicians and waiting list |
+| Agent to platform | `POST /visits` | Create a visit when a waiting customer accepts |
 | Agent to platform | `PATCH /visits/{id}` | Update status or slot, with a version number |
 
 ## Webhooks
@@ -32,6 +33,7 @@ flowchart LR
 | `visit.created`, `visit.changed`, `visit.cancelled` | Platform | Add, update or drop the pending call |
 | `call.answered`, `call.keypress`, `call.completed` | Telephony | Move the call graph forward |
 | `visit.confirmed`, `visit.rescheduled`, `visit.cancelled` | Agent | Platform updates its booking |
+| `waitlist.accepted`, `waitlist.declined` | Agent | Platform updates its waiting list |
 | `handoff.created` | Agent | Alert the human desk, urgent cases first |
 
 Every webhook carries an event ID, a timestamp and an HMAC signature.
