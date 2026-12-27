@@ -11,9 +11,10 @@ ANY_TIME = {"en": "in any 2 hour slot from 9 AM to 6 PM", "hi": "सुबह 9 
 OR = {"en": " or ", "hi": " या "}
 
 MESSAGES = {
+    "greet": {"en": "Hello {name}, this is the repair service. For English, press 1.", "hi": "हिंदी के लिए 2 दबाएँ।"},
     "menu": {
-        "en": "Hello {name}, this is the repair service, calling about tomorrow's visit for your {appliance}. To confirm your visit, press 1. To cancel your visit, press 2. To reschedule your visit, press 3.",
-        "hi": "नमस्ते {name}, रिपेयर सर्विस से आपके {appliance} की कल की विज़िट के बारे में कॉल है। विज़िट कन्फर्म करने के लिए 1 दबाएँ। विज़िट रद्द करने के लिए 2 दबाएँ। विज़िट का समय बदलने के लिए 3 दबाएँ।",
+        "en": "We are calling about tomorrow's visit for your {appliance}. To confirm your visit, press 1. To cancel your visit, press 2. To reschedule your visit, press 3.",
+        "hi": "नमस्ते, यह कॉल आपके {appliance} की कल की विज़िट के बारे में है। विज़िट कन्फर्म करने के लिए 1 दबाएँ। विज़िट रद्द करने के लिए 2 दबाएँ। विज़िट का समय बदलने के लिए 3 दबाएँ।",
     },
     "wrong_key": {"en": "Sorry, that is not a valid choice.", "hi": "माफ़ कीजिए, यह विकल्प सही नहीं है।"},
     "cancelled": {"en": "Your visit is cancelled. Thank you for telling us.", "hi": "आपकी विज़िट रद्द कर दी गई है। बताने के लिए धन्यवाद।"},
@@ -52,8 +53,8 @@ MESSAGES = {
     "stop_calls": {"en": "Understood, we will not call you again. Goodbye.", "hi": "ठीक है, हम आपको दोबारा कॉल नहीं करेंगे। नमस्ते।"},
     "dont_know": {"en": "I do not have that answer, so a team member will get back to you.", "hi": "मेरे पास इसका जवाब नहीं है, हमारी टीम आपसे संपर्क करेगी।"},
     "offer_visit": {
-        "en": "Hello {name}, a repair slot has opened tomorrow, {slot}, for your {appliance}. To accept, press 1. To decline, press 2.",
-        "hi": "नमस्ते {name}, आपके {appliance} की रिपेयर के लिए कल {slot} का समय खाली हुआ है। यह समय लेने के लिए 1 दबाएँ। मना करने के लिए 2 दबाएँ।",
+        "en": "A repair slot has opened tomorrow, {slot}, for your {appliance}. To accept, press 1. To decline, press 2.",
+        "hi": "नमस्ते, आपके {appliance} की रिपेयर के लिए कल {slot} का समय खाली हुआ है। यह समय लेने के लिए 1 दबाएँ। मना करने के लिए 2 दबाएँ।",
     },
     "declined": {"en": "No problem, thank you for telling us.", "hi": "कोई बात नहीं, बताने के लिए धन्यवाद।"},
     "human": {"en": "I will pass this to a team member who will help you.", "hi": "मैं यह हमारी टीम को भेज रही हूँ, वे आपकी मदद करेंगे।"},

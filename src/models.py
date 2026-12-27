@@ -30,6 +30,7 @@ class CallState(TypedDict, total=False):
     visit: dict
     next: str
     key: str
+    rings: int
     dials: int
     turns: int
     offers: int

@@ -14,7 +14,7 @@ from src.phone import Phone
 
 def call(visit_id, replies=None):
     visit = next(v for v in db.visits() if v["id"] == visit_id)
-    return call_graph.invoke({"visit": visit}, context=Phone(visit["language"], replies or scripts()[str(visit_id)]["replies"]))
+    return call_graph.invoke({"visit": visit}, context=Phone(visit["language"], ["1", *replies] if replies else scripts()[str(visit_id)]["replies"]))
 
 
 def slot_of(visit_id, day="tomorrow"):
@@ -23,12 +23,28 @@ def slot_of(visit_id, day="tomorrow"):
 
 
 def outcomes(visit_id):
-    return [r["outcome"] for r in db.query("SELECT outcome FROM call_responses WHERE visit_id = %s ORDER BY id", (visit_id,))]
+    return [r["outcome"] for r in db.query("SELECT outcome FROM call_responses WHERE visit_id = %s AND outcome NOT LIKE 'language%%' ORDER BY id", (visit_id,))]
 
 
 def test_case_1_wrong_key_goes_to_human():
     assert call(1)["status"] == "needs_human"
     assert outcomes(1) == ["wrong_key", "wrong_key"]
+
+
+def raw_call(visit_id, replies):
+    visit = next(v for v in db.visits() if v["id"] == visit_id)
+    return call_graph.invoke({"visit": visit}, context=Phone(visit["language"], replies))
+
+
+@pytest.mark.parametrize("choice, lang, menu", [("1", "en", "To confirm"), ("2", "hi", "कन्फर्म करने"), ("हिंदी", "hi", "कन्फर्म करने"), ("9", "en", "To confirm")])
+def test_customer_picks_the_language(choice, lang, menu):
+    talk = [line["text"] for line in raw_call(1, [choice, "2"])["transcript"]]
+    assert "For English, press 1" in talk[0] and "हिंदी के लिए 2" in talk[1] and menu in talk[3]
+    assert db.query("SELECT language FROM customers WHERE id = 1")[0]["language"] == lang
+
+
+def test_second_ring_can_be_answered():
+    assert raw_call(1, [None, "1", "2"])["status"] == "cancelled"
 
 
 def test_wrong_key_can_recover():
@@ -159,7 +175,7 @@ def test_same_technician_slot_cannot_be_booked_twice():
 
 
 def run_day(**changes):
-    return build_day_graph(scripts() | {k: {"case": "test", "replies": v} for k, v in changes.items()}).invoke({"queue": db.visits()}, {"recursion_limit": 100})
+    return build_day_graph(scripts() | {k: {"case": "test", "replies": ["1", *v]} for k, v in changes.items()}).invoke({"queue": db.visits()}, {"recursion_limit": 100})
 
 
 def filled():

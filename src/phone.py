@@ -11,6 +11,13 @@ class Phone:
     def say(self, words):
         self._record("agent", words)
 
+    def greet(self, name):
+        # Each option in its own language, or nobody knows which key to press
+        saved = self.lang
+        for self.lang in ("en", "hi"):
+            self.tell("greet", name=name)
+        self.lang = saved
+
     def tell(self, key, **values):
         self.say(text(key, self.lang, **values))
 

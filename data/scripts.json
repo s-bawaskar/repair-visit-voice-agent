@@ -1,16 +1,16 @@
 {
-  "1": {"case": "Presses 7", "replies": ["7", "7"]},
+  "1": {"case": "Presses 7", "replies": ["1", "7", "7"]},
   "2": {"case": "Does not answer", "replies": [null, null]},
-  "3": {"case": "Presses 1, then says they will not be home", "replies": ["1", "Actually, I will not be home", "Day after tomorrow, 4 to 6 in the evening. The washing machine is not spinning and I live near City Mall"]},
-  "4": {"case": "Says come sometime after lunch, maybe", "replies": ["1", "Come sometime after lunch, maybe", "2 to 4 tomorrow is fine. The microwave is not heating, I am opposite Shivaji Park"]},
-  "5": {"case": "Asks for a slot that is already full", "replies": ["3", "Please come 9 to 11. The washing machine is not draining, near the State Bank ATM", "Okay, 11 to 1 tomorrow then"]},
-  "6": {"case": "Reports a burning smell", "replies": ["1", "There is a burning smell coming from the fridge"]},
-  "7": {"case": "Asks what the repair will cost", "replies": ["1", "How much will the repair cost?"]},
-  "8": {"case": "Says do not call me again", "replies": ["Do not call me again"]},
-  "9": {"case": "Extra: confirms in Hindi and asks a question the FAQ covers", "replies": ["1", "फ्रिज ठंडा नहीं कर रहा है, घर हनुमान मंदिर के पास है, 2 से 4 ठीक है। विज़िट की फीस कितनी है?"]},
-  "10": {"case": "Extra: cancels and shares the reason", "replies": ["2", "It started working again, so I do not need the repair"]},
-  "W1": {"case": "Waiting list: declines the offer", "replies": ["2"]},
-  "W2": {"case": "Waiting list: accepts the slot the previous customer declined", "replies": ["1"]},
+  "3": {"case": "Presses 1, then says they will not be home", "replies": ["1", "1", "Actually, I will not be home", "Day after tomorrow, 4 to 6 in the evening. The washing machine is not spinning and I live near City Mall"]},
+  "4": {"case": "Says come sometime after lunch, maybe", "replies": ["1", "1", "Come sometime after lunch, maybe", "2 to 4 tomorrow is fine. The microwave is not heating, I am opposite Shivaji Park"]},
+  "5": {"case": "Asks for a slot that is already full", "replies": ["1", "3", "Please come 9 to 11. The washing machine is not draining, near the State Bank ATM", "Okay, 11 to 1 tomorrow then"]},
+  "6": {"case": "Reports a burning smell", "replies": ["1", "1", "There is a burning smell coming from the fridge"]},
+  "7": {"case": "Asks what the repair will cost", "replies": ["1", "1", "How much will the repair cost?"]},
+  "8": {"case": "Says do not call me again", "replies": ["1", "Do not call me again"]},
+  "9": {"case": "Extra: confirms in Hindi and asks a question the FAQ covers", "replies": ["2", "1", "फ्रिज ठंडा नहीं कर रहा है, घर हनुमान मंदिर के पास है, 2 से 4 ठीक है। विज़िट की फीस कितनी है?"]},
+  "10": {"case": "Extra: cancels and shares the reason", "replies": ["1", "2", "It started working again, so I do not need the repair"]},
+  "W1": {"case": "Waiting list: declines the offer", "replies": ["1", "2"]},
+  "W2": {"case": "Waiting list: accepts the slot the previous customer declined", "replies": ["2", "1"]},
   "W3": {"case": "Waiting list: wants a slot that is full, so is not called", "replies": []},
-  "W4": {"case": "Waiting list: misses the first call, then accepts", "replies": [null, "1"]}
+  "W4": {"case": "Waiting list: misses the first call, then accepts", "replies": [null, "2", "1"]}
 }

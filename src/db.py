@@ -85,6 +85,10 @@ def save_response(customer_id, visit_id, attempt, raw_input, outcome):
     query("INSERT INTO call_responses (customer_id, visit_id, attempt, raw_input, outcome) VALUES (%s, %s, %s, %s, %s)", (customer_id, visit_id, attempt, raw_input, outcome))
 
 
+def set_language(customer_id, lang):
+    query("UPDATE customers SET language = %s WHERE id = %s", (lang, customer_id))
+
+
 def block_calls(customer_id):
     query("UPDATE customers SET do_not_call = TRUE WHERE id = %s", (customer_id,))
 

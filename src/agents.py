@@ -7,6 +7,7 @@ from src.models import CallState
 from src.phone import Phone
 
 KEYS = {"1": "confirm", "2": "cancel", "3": "reschedule"}
+LANGUAGES = {"1": "en", "english": "en", "अंग्रेज़ी": "en", "इंग्लिश": "en", "2": "hi", "hindi": "hi", "हिंदी": "hi", "हिन्दी": "hi"}
 OFFER_KEYS = {"1": "accept", "2": "decline"}
 
 
@@ -33,12 +34,35 @@ def _safety_exit(kind, visit, phone, heard, details):
     return _human("Customer asked not to be called again, human to settle the visit without calling", details=details)
 
 
-def calling_agent(s: CallState, runtime: Runtime[Phone]):
-    phone, visit, dials = runtime.context, s["visit"], s.get("dials", 0) + 1
+def _ask_language(name, customer_id, visit_id, attempt, phone):
+    phone.greet(name)
+    heard = phone.listen()
+    kind = heard and safety.check(heard)
+    choice = LANGUAGES.get((heard or "").lower().strip(" .,!?।"))
+    db.save_response(customer_id, visit_id, attempt, heard, kind or (f"language_{choice}" if choice else "language_unclear" if heard else "no_answer"))
+    if choice:
+        phone.lang = choice
+        db.set_language(customer_id, choice)
+    return heard, kind
+
+
+def language_agent(s: CallState, runtime: Runtime[Phone]):
+    phone, visit, rings = runtime.context, s["visit"], s.get("rings", 0) + 1
     if visit["do_not_call"]:
         return _human("Customer is on the do-not-call list, no call was made")
 
-    phone.tell("menu", name=visit["name"], appliance=visit["appliance"])
+    heard, kind = _ask_language(visit["name"], visit["customer_id"], visit["id"], rings, phone)
+    if kind:
+        return _safety_exit(kind, visit, phone, heard, {})
+    if heard:
+        # An odd key still means someone is there, so use their saved language
+        return {"next": "calling_agent"}
+    return {"next": "language_agent", "rings": rings} if rings < MAX_DIALS else _human(f"No answer after {rings} attempts")
+
+
+def calling_agent(s: CallState, runtime: Runtime[Phone]):
+    phone, visit, dials = runtime.context, s["visit"], s.get("dials", 0) + 1
+    phone.tell("menu", appliance=visit["appliance"])
     heard = phone.listen()
     kind = heard and safety.check(heard)
     outcome = kind or KEYS.get(heard, "wrong_key" if heard else "no_answer")
@@ -213,8 +237,15 @@ def log_still_waiting():
 
 
 def _ask_offer(person, slot, phone):
+    for ring in range(1, MAX_DIALS + 1):
+        heard, kind = _ask_language(person["name"], person["customer_id"], None, ring, phone)
+        if heard:
+            break
+    if kind or not heard:
+        return kind or "no_answer"
+
     for attempt in range(1, MAX_DIALS + 1):
-        phone.tell("offer_visit", name=person["name"], appliance=person["appliance"], slot=slot)
+        phone.tell("offer_visit", appliance=person["appliance"], slot=slot)
         heard = phone.listen()
         outcome = heard and safety.check(heard) or OFFER_KEYS.get(heard, "wrong_key" if heard else "no_answer")
         db.save_response(person["customer_id"], None, attempt, heard, outcome)
