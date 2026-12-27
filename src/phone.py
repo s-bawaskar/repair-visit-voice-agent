@@ -4,8 +4,8 @@ from src.messages import text
 
 # Two tin cans and a string, but with a transcript
 class Phone:
-    def __init__(self, lang="en", replies=None, line_drops=False, speak=False):
-        self.lang, self.line_drops, self.speak, self.log = lang, line_drops, speak, []
+    def __init__(self, lang="en", replies=None, line_drops=False, speak=False, mic=False):
+        self.lang, self.line_drops, self.speak, self.mic, self.log = lang, line_drops, speak, mic, []
         self.replies = None if replies is None else iter(replies)
 
     def say(self, words):
@@ -17,7 +17,10 @@ class Phone:
     def listen(self):
         if self.line_drops:
             raise ConnectionError("Phone line dropped (deliberate fault injection)")
-        heard = input("  you> ").strip() if self.replies is None else next(self.replies, None)
+        if self.replies is not None:
+            heard = next(self.replies, None)
+        else:
+            heard = speech.hear(self.lang) if self.mic else input("  you> ").strip()
         self._record("customer", heard or "[silence]")
         return heard or None
 

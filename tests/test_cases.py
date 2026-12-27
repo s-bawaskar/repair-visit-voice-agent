@@ -212,6 +212,15 @@ def test_slots_are_spoken_naturally():
     assert speech.spoken("tomorrow 14-16", "en") == "tomorrow 2 to 4" and speech.spoken("कल 09-11 बजे", "hi") == "कल 9 से 11 बजे"
 
 
+@pytest.mark.parametrize("words, key", [("One.", "1"), ("Press 2", "2"), ("दो।", "2"), ("3", "3"), ("Come at 2", "Come at 2")])
+def test_spoken_numbers_work_as_keys(words, key):
+    assert speech.as_key(words) == key
+
+
+def test_silence_is_not_sent_for_transcription():
+    assert speech.transcribe([0, 12, -8], "en") is None
+
+
 def test_call_continues_without_sound(monkeypatch):
     monkeypatch.setattr(speech.edge_tts, "Communicate", lambda *_: 1 / 0)
     phone = Phone("en", ["2"], speak=True)

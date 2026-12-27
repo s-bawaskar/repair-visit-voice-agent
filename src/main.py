@@ -40,12 +40,12 @@ def run():
     print("\n" + report())
 
 
-def call(visit_id, live, line_drops, speak):
+def call(visit_id, live, line_drops, speak, mic):
     visit = next((v for v in db.visits() if v["id"] == visit_id), None)
     if not visit:
         raise SystemExit(f"Visit {visit_id} is not waiting for a call, run: python -m src.main reset")
     replies = None if live else scripts()[str(visit_id)]["replies"]
-    result = call_graph.invoke({"visit": visit}, context=Phone(visit["language"], replies, line_drops, speak))
+    result = call_graph.invoke({"visit": visit}, context=Phone(visit["language"], replies, line_drops, speak, mic))
     print(json.dumps({k: result.get(k) for k in ("status", "reason", "details")}, ensure_ascii=False, indent=2))
 
 
@@ -63,6 +63,7 @@ def main():
     one.add_argument("--live", action="store_true", help="type the customer's replies yourself")
     one.add_argument("--drop-line", action="store_true", help="force an error for the failed trace")
     one.add_argument("--speak", action="store_true", help="hear the call through your speakers")
+    one.add_argument("--voice", action="store_true", help="talk to the agent with your microphone")
     args = parser.parse_args()
 
     if args.command == "reset":
@@ -74,7 +75,7 @@ def main():
     elif args.command == "report":
         print(report())
     else:
-        call(args.visit_id, args.live, args.drop_line, args.speak)
+        call(args.visit_id, args.live or args.voice, args.drop_line, args.speak or args.voice, args.voice)
 
 
 if __name__ == "__main__":
