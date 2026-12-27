@@ -7,6 +7,7 @@ Calls customers to confirm tomorrow's appliance repair visits, collects details 
 - [Editable architecture diagram](docs/architecture.excalidraw), opens in [Excalidraw](https://excalidraw.com)
 - [Flow diagram](docs/flow.md)
 - [Integration design](docs/integration.md)
+- [Test case results](docs/results.md) from a run with the real models
 - [Demo script](docs/demo-script.md)
 - [Fine-tuning samples](data/finetune.jsonl)
 
