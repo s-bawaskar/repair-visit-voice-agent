@@ -17,7 +17,10 @@ flowchart LR
 
 ```mermaid
 flowchart TD
-  S([Start]) --> CA[calling_agent]
+  S([Start]) --> LA[language_agent]
+  LA -->|no answer, first time| LA
+  LA -->|English or Hindi| CA[calling_agent]
+  LA -->|no answer twice, urgent or do not call| HH
   CA -->|wrong key or no answer, first time| CA
   CA -->|1 or 3| DA[detail_agent]
   CA -->|2| CN[cancel_agent]
@@ -39,6 +42,7 @@ flowchart TD
 
 | Node | Job | Uses an LLM |
 |---|---|---|
+| `language_agent` | Greets, lets the customer pick English or Hindi and remembers the choice | No |
 | `calling_agent` | Plays the menu, reads the key, saves every response | No |
 | `detail_agent` | Turns a free-text reply into the `Reply` JSON | Yes |
 | `cancel_agent` | Asks why the customer is cancelling, then cancels, offers a new time or hands off | Yes |

@@ -60,6 +60,10 @@ Each visit can be called once, so run `reset` before calling it again. The tests
 | 7 | "How much will the repair cost?" | Says it does not know, then human |
 | 8 | "Do not call me again" | Ends the call and saves a flag that blocks later calls. Human settles the visit |
 
+### Language
+
+Every call starts with "For English, press 1" in English and "हिंदी के लिए 2 दबाएँ" in Hindi, so nobody has to understand the other language first. The choice is saved. Any other key uses the customer's saved language.
+
 ### When a customer cancels
 
 The agent asks for the reason, and sharing it is optional.
