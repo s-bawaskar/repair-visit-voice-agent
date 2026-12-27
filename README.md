@@ -40,6 +40,7 @@ python -m src.main run
 | `python -m src.main report` | Shows the schedule and the human cases again |
 | `python -m src.main call 4` | Runs one scripted call |
 | `python -m src.main call 4 --live` | You play the customer |
+| `python -m src.main call 9 --speak` | Plays the call aloud, also works with `--live` |
 | `python -m src.main call 3 --drop-line` | Forces an error, for the failed trace |
 | `python -m pytest` | Runs the tests on the databases in `.env`, with a fake LLM |
 
@@ -70,6 +71,7 @@ Each visit can be called once, so run `reset` before calling it again. The tests
 | `src/db.py` | All SQL and MongoDB access |
 | `src/models.py` | JSON schema for replies, and the call state |
 | `src/messages.py` | Everything the agent says, in both languages |
+| `src/speech.py` | Optional Indian English and Hindi voices, free and without a key |
 | `src/phone.py` | Simulated phone line and transcript |
 
 ## Design choices
@@ -150,6 +152,7 @@ To produce all the final outputs, run `reset`, `call 9`, `call 3 --drop-line`, `
 
 ## Known limits
 
-- Input is text, not speech.
+- The agent can speak, but the customer's side is typed or scripted, not spoken.
+- `--speak` sends the call text to Microsoft's online voice service, so use it with mock data only.
 - Customers can move to tomorrow or the day after. Any other date goes to a human.
 - The tests use a fake LLM, so they check the logic and databases, not how well the model understands Hindi.

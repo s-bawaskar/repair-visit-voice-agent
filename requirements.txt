@@ -4,4 +4,6 @@ langchain-google-genai==4.6.1
 psycopg[binary]==3.3.11
 pymongo==4.20.3
 python-dotenv==1.2.5
+edge-tts==7.4.3
+miniaudio==1.73
 pytest==9.2.0

@@ -1,10 +1,11 @@
+from src import speech
 from src.messages import text
 
 
 # Two tin cans and a string, but with a transcript
 class Phone:
-    def __init__(self, lang="en", replies=None, line_drops=False):
-        self.lang, self.line_drops, self.log = lang, line_drops, []
+    def __init__(self, lang="en", replies=None, line_drops=False, speak=False):
+        self.lang, self.line_drops, self.speak, self.log = lang, line_drops, speak, []
         self.replies = None if replies is None else iter(replies)
 
     def say(self, words):
@@ -22,4 +23,7 @@ class Phone:
 
     def _record(self, who, words):
         self.log.append({"who": who, "text": words})
-        print(f"  {who:>8}: {words}")
+        print(f"  {who:>8}: {words}", flush=True)
+        # Live customers already know what they said
+        if self.speak and words != "[silence]" and (who == "agent" or self.replies):
+            speech.speak(who, words, self.lang)

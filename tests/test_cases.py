@@ -3,7 +3,7 @@ import json
 import psycopg
 import pytest
 
-from src import db, llm, safety
+from src import db, llm, safety, speech
 from src.config import DATA, DAYS
 from src.graph import build_day_graph, call_graph
 from src.main import scripts
@@ -175,6 +175,17 @@ def test_crashed_call_does_not_stop_the_day(monkeypatch):
 ])
 def test_safety_words(words, kind):
     assert safety.check(words) == kind
+
+
+def test_slots_are_spoken_naturally():
+    assert speech.spoken("tomorrow 14-16", "en") == "tomorrow 2 to 4" and speech.spoken("कल 09-11 बजे", "hi") == "कल 9 से 11 बजे"
+
+
+def test_call_continues_without_sound(monkeypatch):
+    monkeypatch.setattr(speech.edge_tts, "Communicate", lambda *_: 1 / 0)
+    phone = Phone("en", ["2"], speak=True)
+    phone.tell("cancelled")
+    assert phone.listen() == "2" and len(phone.log) == 2
 
 
 def test_finetune_samples_match_the_schema():
