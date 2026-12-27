@@ -18,7 +18,8 @@ Appliance: {appliance}. Booked slot: {booked}. The agent just said: {prompt}""")
 ])
 
 ANSWER = ChatPromptTemplate.from_messages([
-    ("system", """Answer the customer in {language} using only the context.
+    ("system", """Answer the customer using only the context, which is in English.
+Always write the answer in {language}, even when the context and question are in English.
 If the context does not fully answer the question, set answerable to false and give only the closest related fact from the context.
 A visit fee is not the total repair cost.
 
@@ -42,4 +43,4 @@ def extract(reply, appliance, booked, prompt):
 
 
 def answer(question, context, lang):
-    return (ANSWER | _model(Answer)).invoke({"question": question, "context": context, "language": {"en": "English", "hi": "Hindi"}[lang]})
+    return (ANSWER | _model(Answer)).invoke({"question": question, "context": context, "language": {"en": "English", "hi": "Hindi in Devanagari script"}[lang]})
