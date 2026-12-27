@@ -47,7 +47,7 @@ Each visit can be called once, so run `reset` before calling it again. The tests
 |---|---|---|
 | 1 | Presses 7 | Saves it, repeats the menu, then human after 2 wrong keys |
 | 2 | Does not answer | Saves both attempts, then human. The slot is held |
-| 3 | Presses 1, then "I will not be home" | The later statement wins. Frees the slot and offers open ones |
+| 3 | Presses 1, then "I will not be home" | The later statement wins. Frees the slot and offers open ones for the next two days |
 | 4 | "Sometime after lunch, maybe" | Does not guess. Offers exact slots once, then human |
 | 5 | Asks for a full slot | Checks the database, says it is full, offers open slots |
 | 6 | Burning smell | Gives safety advice and sends an urgent case to a human. The slot is held |
@@ -74,6 +74,7 @@ Each visit can be called once, so run `reset` before calling it again. The tests
 - **Safety rules run before the LLM.** A burning smell reaches a human even when the API quota is used up.
 - **The handoff does not block.** Waiting for a human inside one call would hold up the other nine.
 - **The decision agent runs last.** Customers who reschedule get first pick, then the waiting list.
+- **No guessed dates.** If a customer who is not home tomorrow gives only a time, the agent asks which day.
 - **RAG must admit gaps.** Similar text is not proof of an answer, so the model also returns `answerable`. If it is false, a human takes over.
 
 ## Databases
@@ -113,12 +114,13 @@ The shape stored in `calls`, with the transcript shortened:
   "visit_id": 9,
   "customer": "Meena Sharma",
   "status": "confirmed",
-  "reason": "Customer confirmed 14-16 and gave full details",
+  "reason": "Customer confirmed tomorrow 14-16 and gave full details",
   "urgent": false,
   "extracted": {
     "intent": "details",
     "appliance_problem": "Not cooling",
     "landmark": "near Hanuman Mandir",
+    "day": "tomorrow",
     "slot": "14-16",
     "slot_unclear": false,
     "urgent": false,
@@ -144,6 +146,6 @@ To produce all the final outputs, run `reset`, `call 9`, `call 3 --drop-line`, `
 ## Known limits
 
 - Input is text, not speech.
-- Customers can only move to another slot tomorrow. Other days go to a human.
+- Customers can move to tomorrow or the day after. Later dates go to a human.
 - Waiting-list customers are placed without a confirmation call.
 - The tests use a fake LLM, so they check the logic and databases, not how well the model understands Hindi.

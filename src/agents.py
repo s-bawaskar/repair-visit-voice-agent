@@ -1,12 +1,17 @@
 from langgraph.runtime import Runtime
 
 from src import db, llm, rag, safety
-from src.config import MAX_DIALS, MAX_OFFERS, MAX_TURNS
-from src.messages import text
+from src.config import DAYS, MAX_DIALS, MAX_OFFERS, MAX_TURNS
+from src.messages import DAY_NAMES, text
 from src.models import CallState
 from src.phone import Phone
 
 KEYS = {"1": "confirm", "2": "cancel", "3": "reschedule"}
+
+
+def _open_options(lang):
+    slots = {day: db.open_slots(day) for day in DAYS}
+    return "; ".join(f"{DAY_NAMES[day][lang]} {', '.join(free)}" for day, free in slots.items() if free)
 
 
 def _human(reason, phone=None, **extra):
@@ -41,7 +46,7 @@ def calling_agent(s: CallState, runtime: Runtime[Phone]):
         phone.tell("cancelled")
         return {"next": "save_call", "status": "cancelled", "reason": "Customer pressed 2 to cancel, slot freed"}
     if heard in KEYS:
-        prompt = text("confirm_ask", phone.lang, slot=visit["slot"]) if heard == "1" else text("reschedule_ask", phone.lang, slots=", ".join(db.open_slots()))
+        prompt = text("confirm_ask", phone.lang, slot=visit["slot"]) if heard == "1" else text("reschedule_ask", phone.lang, slots=_open_options(phone.lang))
         return {"next": "detail_agent", "key": heard, "prompt": prompt, "details": {}}
     if outcome == "wrong_key":
         phone.tell("wrong_key")
@@ -62,7 +67,7 @@ def detail_agent(s: CallState, runtime: Runtime[Phone]):
     if kind := safety.check(heard):
         return _safety_exit(kind, visit, phone, heard, s["details"])
     try:
-        reply = llm.extract(heard, visit["appliance"], visit["slot"], s["prompt"])
+        reply = llm.extract(heard, visit["appliance"], f"{visit['day']} {visit['slot']}", s["prompt"])
     except Exception as error:
         return _human(f"Could not understand the reply automatically ({type(error).__name__})", phone)
 
@@ -70,6 +75,9 @@ def detail_agent(s: CallState, runtime: Runtime[Phone]):
     details = s["details"] | {k: v for k, v in reply.model_dump().items() if v is not None}
     if reply.intent == "not_home" or reply.slot_unclear:
         details["slot"] = reply.slot
+    if reply.intent == "not_home":
+        # Not home tomorrow, so a bare "tomorrow" cannot be their new pick
+        details["day"] = reply.day if reply.slot or reply.day == "day_after" else None
     if reply.urgent or reply.intent == "stop_calls":
         return _safety_exit("urgent" if reply.urgent else "stop_calls", visit, phone, heard, details)
     if reply.intent == "cancel":
@@ -81,7 +89,7 @@ def detail_agent(s: CallState, runtime: Runtime[Phone]):
     if reply.intent == "not_home":
         db.release(visit["id"])
         phone.tell("released")
-        update |= {"key": "3", "visit": visit | {"slot": None}}
+        update |= {"key": "3", "visit": visit | {"day": None, "slot": None}}
     return update
 
 
@@ -102,29 +110,33 @@ def faq_agent(s: CallState, runtime: Runtime[Phone]):
 
 def book_slot(s: CallState, runtime: Runtime[Phone]):
     phone, visit, details, moved = runtime.context, s["visit"], s["details"], s.get("moved", False)
-    keep_booked = s["key"] == "1" and not details["slot_unclear"]
+    day = details.get("day") or visit["day"]
+    keep_booked = s["key"] == "1" and not details["slot_unclear"] and day == visit["day"]
     slot = details.get("slot") or (visit["slot"] if keep_booked else None)
 
-    if slot and slot != visit["slot"]:
-        if db.book(visit["id"], slot, "Moved at the customer's request"):
-            visit, moved = visit | {"slot": slot}, True
+    if slot and not day:
+        return {"next": "detail_agent", "prompt": text("which_day", phone.lang)}
+    if slot and (day, slot) != (visit["day"], visit["slot"]):
+        if db.book(visit["id"], day, slot, "Moved at the customer's request"):
+            visit, moved = visit | {"day": day, "slot": slot}, True
         else:
-            phone.tell("slot_full", slot=slot)
+            phone.tell("slot_full", day=DAY_NAMES[day][phone.lang], slot=slot)
             slot = None
 
     if not slot:
-        options, offers = db.open_slots(), s.get("offers", 0)
+        options, offers = _open_options(phone.lang), s.get("offers", 0)
         if not options or offers >= MAX_OFFERS:
             return _human("No clear open slot agreed after offering exact times", phone)
-        return {"next": "detail_agent", "offers": offers + 1, "prompt": text("offer", phone.lang, slots=", ".join(options)), "details": details | {"slot": None}}
+        return {"next": "detail_agent", "offers": offers + 1, "prompt": text("offer", phone.lang, slots=options), "details": details | {"slot": None}}
 
-    update = {"visit": visit, "moved": moved, "details": details | {"slot": slot}}
+    update = {"visit": visit, "moved": moved, "details": details | {"day": day, "slot": slot}}
     for field in ("appliance_problem", "landmark"):
         if not details.get(field):
             return update | {"next": "detail_agent", "prompt": text(f"missing_{field}", phone.lang)}
 
-    phone.tell("done", slot=slot)
-    status, reason = ("rescheduled", f"Customer moved to {slot}, which was open") if moved else ("confirmed", f"Customer confirmed {slot} and gave full details")
+    phone.tell("done", day=DAY_NAMES[day][phone.lang], slot=slot)
+    when = f"{DAY_NAMES[day]['en']} {slot}"
+    status, reason = ("rescheduled", f"Customer moved to {when}, which was open") if moved else ("confirmed", f"Customer confirmed {when} and gave full details")
     return update | {"next": "save_call", "status": status, "reason": reason}
 
 
@@ -140,11 +152,11 @@ def save_call(s: CallState, runtime: Runtime[Phone]):
 
 def decision_agent(results):
     for r in results:
-        choice = {"cancelled": "drop", "needs_human": "human"}.get(r["status"], "keep")
+        choice = {"cancelled": "drop", "rescheduled": "move", "needs_human": "human"}.get(r["status"], "keep")
         db.log_decision(choice, r["visit"]["name"], r["reason"], r["visit"]["id"], r.get("urgent", False))
 
     for person in db.waiting():
-        options, wish = db.open_slots(), person["preferred_slot"]
+        options, wish = db.open_slots("tomorrow"), person["preferred_slot"]
         slot = wish if wish in options else options[0] if options and not wish else None
         if slot:
             reason = f"Next on the waiting list and {'wanted ' + slot if wish else 'happy with any time'}"

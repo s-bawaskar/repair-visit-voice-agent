@@ -3,7 +3,7 @@ import json
 import sys
 
 from src import db, rag
-from src.config import DATA, ROOT, TOMORROW
+from src.config import DATA, DAYS, ROOT, TOMORROW
 from src.graph import build_day_graph, call_graph
 from src.phone import Phone
 
@@ -18,8 +18,9 @@ def table(rows, columns):
 
 
 def report():
-    return f"## Schedule for {TOMORROW}\n\n{table(db.schedule(), ['technician', 'slot', 'customer', 'appliance', 'status', 'reason'])}\n\n" \
-           f"## Sent to a human\n\n{table(db.human_cases(), ['customer', 'urgent', 'reason'])}\n"
+    columns = ["technician", "slot", "customer", "appliance", "status", "reason"]
+    days = "\n\n".join(f"## Schedule for {date}\n\n{table(db.schedule(day), columns)}" for day, date in DAYS.items())
+    return f"{days}\n\n## Sent to a human\n\n{table(db.human_cases(), ['customer', 'urgent', 'reason'])}\n"
 
 
 def save_results(results, cases):

@@ -5,10 +5,10 @@ import psycopg
 from psycopg.rows import dict_row
 from pymongo import MongoClient
 
-from src.config import DATA, SLOTS, TOMORROW, env
+from src.config import DATA, DAYS, SLOTS, TOMORROW, env
 
 VISITS_SQL = """
-SELECT v.id, v.appliance, s.slot, c.id AS customer_id, c.name, c.phone, c.language, c.do_not_call
+SELECT v.id, v.appliance, 'tomorrow' AS day, s.slot, c.id AS customer_id, c.name, c.phone, c.language, c.do_not_call
 FROM visits v JOIN customers c ON c.id = v.customer_id JOIN schedule s ON s.visit_id = v.id
 WHERE s.visit_date = %s AND v.status = 'booked' ORDER BY v.id
 """
@@ -21,7 +21,7 @@ WHERE NOT EXISTS (SELECT 1 FROM schedule s
                   WHERE s.technician_id = t.id AND s.visit_date = %(day)s AND s.slot = %(slot)s)
 ORDER BY t.id LIMIT 1
 ON CONFLICT (visit_id) DO UPDATE
-SET technician_id = EXCLUDED.technician_id, slot = EXCLUDED.slot, reason = EXCLUDED.reason
+SET technician_id = EXCLUDED.technician_id, visit_date = EXCLUDED.visit_date, slot = EXCLUDED.slot, reason = EXCLUDED.reason
 RETURNING technician_id
 """
 
@@ -63,15 +63,15 @@ def visits():
     return query(VISITS_SQL, (TOMORROW,))
 
 
-def open_slots():
-    taken = {r["slot"]: r["n"] for r in query("SELECT slot, count(*) AS n FROM schedule WHERE visit_date = %s GROUP BY slot", (TOMORROW,))}
+def open_slots(day):
+    taken = {r["slot"]: r["n"] for r in query("SELECT slot, count(*) AS n FROM schedule WHERE visit_date = %s GROUP BY slot", (DAYS[day],))}
     technicians = query("SELECT count(*) AS n FROM technicians")[0]["n"]
     return [s for s in SLOTS if taken.get(s, 0) < technicians]
 
 
-def book(visit_id, slot, reason):
+def book(visit_id, day, slot, reason):
     try:
-        return bool(query(BOOK_SQL, {"visit": visit_id, "day": TOMORROW, "slot": slot, "reason": reason}))
+        return bool(query(BOOK_SQL, {"visit": visit_id, "day": DAYS[day], "slot": slot, "reason": reason}))
     except psycopg.errors.UniqueViolation:
         # Someone else was faster, the database is the referee
         return False
@@ -105,7 +105,7 @@ def place_waiting(person, slot, reason):
     # All or nothing, half a booking helps nobody
     with pg().transaction():
         visit = query("INSERT INTO visits (customer_id, appliance, status) VALUES (%s, %s, 'from_waiting_list') RETURNING id", (person["customer_id"], person["appliance"]))[0]["id"]
-        if not book(visit, slot, reason):
+        if not book(visit, "tomorrow", slot, reason):
             raise RuntimeError(f"Slot {slot} vanished while filling it")
         query("UPDATE waiting_list SET placed = TRUE WHERE id = %s", (person["id"],))
     return visit
@@ -115,8 +115,8 @@ def log_decision(choice, name, reason, visit_id=None, urgent=False):
     mongo().decisions.insert_one({"visit_id": visit_id, "customer": name, "choice": choice, "reason": reason, "urgent": urgent, "at": datetime.now(timezone.utc)})
 
 
-def schedule():
-    return query(SCHEDULE_SQL, (TOMORROW,))
+def schedule(day):
+    return query(SCHEDULE_SQL, (DAYS[day],))
 
 
 def human_cases():

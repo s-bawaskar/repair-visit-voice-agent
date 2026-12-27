@@ -10,6 +10,7 @@ from src.models import Answer, Reply
 EXTRACT = ChatPromptTemplate.from_messages([
     ("system", """You turn a customer's phone reply into JSON for an appliance repair service.
 Replies are in Hindi, English or Hinglish. Never guess, use null for anything not said.
+Days are tomorrow (kal) and day_after (parso, the day after tomorrow).
 Slots are 09-11, 11-13, 14-16 and 16-18, so "2 to 4" is 14-16 and "shaam 4 baje" is 16-18.
 Vague times such as "after lunch", "morning" or "maybe" are slot_unclear with slot null.
 Appliance: {appliance}. Booked slot: {booked}. The agent just said: {prompt}"""),

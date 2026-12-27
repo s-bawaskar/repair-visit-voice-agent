@@ -1,3 +1,5 @@
+DAY_NAMES = {"tomorrow": {"en": "tomorrow", "hi": "कल"}, "day_after": {"en": "the day after tomorrow", "hi": "परसों"}}
+
 MESSAGES = {
     "menu": {
         "en": "Hello {name}, this is the repair service about your {appliance}. Press 1 to confirm tomorrow's visit, 2 to cancel, 3 to reschedule.",
@@ -6,19 +8,20 @@ MESSAGES = {
     "wrong_key": {"en": "Sorry, that is not a valid choice.", "hi": "माफ़ कीजिए, यह विकल्प सही नहीं है।"},
     "cancelled": {"en": "Your visit is cancelled. Thank you for telling us.", "hi": "आपकी विज़िट रद्द कर दी गई है। बताने के लिए धन्यवाद।"},
     "confirm_ask": {
-        "en": "Thank you, you are booked for {slot}. Please tell me the appliance problem, a landmark near your home and your preferred time slot.",
-        "hi": "धन्यवाद, आपका समय {slot} है। कृपया खराबी, घर के पास का लैंडमार्क और पसंदीदा समय बताइए।",
+        "en": "Thank you, you are booked for tomorrow {slot}. Please tell me the appliance problem, a landmark near your home and your preferred time slot.",
+        "hi": "धन्यवाद, आपका समय कल {slot} है। कृपया खराबी, घर के पास का लैंडमार्क और पसंदीदा समय बताइए।",
     },
     "reschedule_ask": {
-        "en": "Sure, let us change it. Please tell me the appliance problem, a landmark and a new time. Open slots: {slots}.",
-        "hi": "ज़रूर, समय बदलते हैं। कृपया खराबी, लैंडमार्क और नया समय बताइए। खाली समय: {slots}।",
+        "en": "Sure, let us change it. Please tell me the appliance problem, a landmark and a new day and time. Open slots: {slots}.",
+        "hi": "ज़रूर, समय बदलते हैं। कृपया खराबी, लैंडमार्क और नया दिन व समय बताइए। खाली समय: {slots}।",
     },
     "released": {"en": "No problem, I have released that slot.", "hi": "कोई बात नहीं, मैंने वह समय छोड़ दिया है।"},
-    "slot_full": {"en": "Sorry, {slot} is already full.", "hi": "माफ़ कीजिए, {slot} का समय भर चुका है।"},
+    "slot_full": {"en": "Sorry, {slot} {day} is already full.", "hi": "माफ़ कीजिए, {day} {slot} का समय भर चुका है।"},
     "offer": {"en": "Which exact slot suits you: {slots}?", "hi": "कौन सा समय ठीक रहेगा: {slots}?"},
+    "which_day": {"en": "Is that for tomorrow or the day after tomorrow?", "hi": "यह समय कल के लिए है या परसों के लिए?"},
     "missing_appliance_problem": {"en": "What is the problem with the appliance?", "hi": "मशीन में क्या खराबी है?"},
     "missing_landmark": {"en": "Please tell me a landmark near your home.", "hi": "घर के पास का कोई लैंडमार्क बताइए।"},
-    "done": {"en": "All set. The technician will come tomorrow at {slot}.", "hi": "हो गया। टेक्नीशियन कल {slot} बजे आएगा।"},
+    "done": {"en": "All set. The technician will come {day} at {slot}.", "hi": "हो गया। टेक्नीशियन {day} {slot} बजे आएगा।"},
     "urgent": {
         "en": "Please stay away from the appliance. If it is safe, switch it off and unplug it. A team member will call you urgently.",
         "hi": "कृपया मशीन से दूर रहें। सुरक्षित हो तो उसे बंद करके प्लग निकाल दें। हमारी टीम तुरंत आपको कॉल करेगी।",

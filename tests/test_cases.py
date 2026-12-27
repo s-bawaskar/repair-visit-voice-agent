@@ -4,7 +4,7 @@ import psycopg
 import pytest
 
 from src import db, llm, safety
-from src.config import DATA, TOMORROW
+from src.config import DATA, DAYS
 from src.graph import build_day_graph, call_graph
 from src.main import scripts
 from src.models import Reply
@@ -16,8 +16,8 @@ def call(visit_id, replies=None):
     return call_graph.invoke({"visit": visit}, context=Phone(visit["language"], replies or scripts()[str(visit_id)]["replies"]))
 
 
-def slot_of(visit_id):
-    rows = db.query("SELECT slot FROM schedule WHERE visit_id = %s", (visit_id,))
+def slot_of(visit_id, day="tomorrow"):
+    rows = db.query("SELECT slot FROM schedule WHERE visit_id = %s AND visit_date = %s", (visit_id, DAYS[day]))
     return rows[0]["slot"] if rows else None
 
 
@@ -40,7 +40,19 @@ def test_case_2_no_answer_is_saved_and_slot_held():
 
 
 def test_case_3_not_home_overrides_the_confirm():
-    assert call(3)["status"] == "rescheduled" and slot_of(3) == "16-18"
+    assert call(3)["status"] == "rescheduled"
+    assert slot_of(3) is None and slot_of(3, "day_after") == "16-18"
+
+
+def test_not_home_never_assumes_the_new_day():
+    result = call(3, ["1", "Actually, I will not be home", "4 to 6 is fine", "Tomorrow"])
+    assert any("tomorrow or the day after" in line["text"] for line in result["transcript"])
+    assert result["status"] == "rescheduled" and slot_of(3) == "16-18"
+
+
+def test_new_day_without_a_time_does_not_keep_the_old_slot():
+    result = call(3, ["1", "Come the day after", "4 to 6 is fine"])
+    assert result["status"] == "rescheduled" and slot_of(3, "day_after") == "16-18"
 
 
 def test_not_home_then_silence_frees_the_slot():
@@ -61,7 +73,7 @@ def test_vague_twice_goes_to_human():
 def test_case_5_full_slot_gets_alternatives():
     call(3)
     result = call(5)
-    assert any("09-11 is already full" in line["text"] for line in result["transcript"])
+    assert any("09-11 tomorrow is already full" in line["text"] for line in result["transcript"])
     assert result["status"] == "rescheduled" and slot_of(5) == "11-13"
 
 
@@ -98,13 +110,13 @@ def test_llm_outage_goes_to_human(monkeypatch):
 def test_same_technician_slot_cannot_be_booked_twice():
     with pytest.raises(psycopg.errors.UniqueViolation):
         db.query("UPDATE schedule SET technician_id = 1, slot = '09-11' WHERE visit_id = 2")
-    assert not db.book(3, "09-11", "no room")
+    assert not db.book(3, "tomorrow", "09-11", "no room")
 
 
 def test_full_day():
     results = build_day_graph(scripts()).invoke({"queue": db.visits(), "results": []}, {"recursion_limit": 100})["results"]
     assert len(results) == 10
-    rows = db.schedule()
+    rows = db.schedule("tomorrow")
     assert len({(r["technician"], r["slot"]) for r in rows}) == len(rows)
     assert {r["customer"] for r in rows if r["status"] == "from_waiting_list"} == {"Divya Iyer", "Mohan Gupta", "Imtiaz Ansari"}
     assert {c["customer"] for c in db.human_cases()} == {"Asha Patil", "Vikram Shah", "Suresh Nair", "Priya Deshmukh", "Arjun Rao"}

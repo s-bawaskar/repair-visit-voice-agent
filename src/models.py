@@ -8,6 +8,7 @@ class Reply(BaseModel):
     intent: Literal["details", "not_home", "cancel", "stop_calls", "other"] = Field(description="not_home means they cannot be there at the booked time")
     appliance_problem: str | None = Field(description="Short English summary of the fault, null if not said")
     landmark: str | None = Field(description="Address landmark in Latin script, null if not said")
+    day: Literal["tomorrow", "day_after"] | None = Field(description="Day they want the visit, null if not said. Never the day they say they cannot make")
     slot: Literal["09-11", "11-13", "14-16", "16-18"] | None = Field(description="Only when the reply clearly matches exactly one slot")
     slot_unclear: bool = Field(description="True if a time was mentioned but it does not match exactly one slot")
     urgent: bool = Field(description="True for burning smell, smoke, sparks, shock, fire or gas leak")

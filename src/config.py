@@ -13,6 +13,8 @@ DATA = ROOT / "data"
 IST = timezone(timedelta(hours=5, minutes=30))
 TOMORROW = (datetime.now(IST) + timedelta(days=1)).date()
 
+# People say parso, databases say dates
+DAYS = {"tomorrow": TOMORROW, "day_after": TOMORROW + timedelta(days=1)}
 SLOTS = ("09-11", "11-13", "14-16", "16-18")
 MAX_DIALS = 2
 MAX_OFFERS = 1
