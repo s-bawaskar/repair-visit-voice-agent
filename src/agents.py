@@ -7,6 +7,7 @@ from src.models import CallState
 from src.phone import Phone
 
 KEYS = {"1": "confirm", "2": "cancel", "3": "reschedule"}
+OFFER_KEYS = {"1": "accept", "2": "decline"}
 
 
 def _open_options(lang):
@@ -37,7 +38,7 @@ def calling_agent(s: CallState, runtime: Runtime[Phone]):
     heard = phone.listen()
     kind = heard and safety.check(heard)
     outcome = kind or KEYS.get(heard, "wrong_key" if heard else "no_answer")
-    db.save_response(visit["id"], dials, heard, outcome)
+    db.save_response(visit["customer_id"], visit["id"], dials, heard, outcome)
 
     if kind:
         return _safety_exit(kind, visit, phone, heard, {})
@@ -150,16 +151,65 @@ def save_call(s: CallState, runtime: Runtime[Phone]):
     return {"transcript": runtime.context.log}
 
 
-def decision_agent(results):
+def log_visits(results):
     for r in results:
         choice = {"cancelled": "drop", "rescheduled": "move", "needs_human": "human"}.get(r["status"], "keep")
         db.log_decision(choice, r["visit"]["name"], r["reason"], r["visit"]["id"], r.get("urgent", False))
 
+
+def next_offer():
+    options = db.open_slots("tomorrow")
     for person in db.waiting():
-        options, wish = db.open_slots("tomorrow"), person["preferred_slot"]
-        slot = wish if wish in options else options[0] if options and not wish else None
-        if slot:
-            reason = f"Next on the waiting list and {'wanted ' + slot if wish else 'happy with any time'}"
-            db.log_decision("fill", person["name"], reason, db.place_waiting(person, slot, reason))
+        wish = person["preferred_slot"]
+        if options and (not wish or wish in options):
+            return {"person": person, "slot": wish or options[0]}
+
+
+def log_still_waiting():
+    for person in db.waiting():
+        wish = person["preferred_slot"]
+        db.log_decision("wait", person["name"], f"No technician is free at {wish}" if wish else "No slot is left tomorrow")
+
+
+def _ask_offer(person, slot, phone):
+    for attempt in range(1, MAX_DIALS + 1):
+        phone.tell("offer_visit", name=person["name"], appliance=person["appliance"], slot=slot)
+        heard = phone.listen()
+        outcome = heard and safety.check(heard) or OFFER_KEYS.get(heard, "wrong_key" if heard else "no_answer")
+        db.save_response(person["customer_id"], None, attempt, heard, outcome)
+        if outcome == "wrong_key":
+            phone.tell("wrong_key")
+        elif outcome != "no_answer":
+            break
+    return outcome
+
+
+def offer_agent(person, slot, phone):
+    outcome, visit_id = _ask_offer(person, slot, phone), None
+    choice, status, reason = "skip", "no_answer", f"No valid response to the {slot} offer, next customer gets it"
+    if outcome == "accept":
+        reason = f"Accepted the {slot} offer, {'the time they wanted' if person['preferred_slot'] else 'happy with any time'}"
+        visit_id = db.place_waiting(person, slot, reason)
+        choice, status = ("fill", "placed") if visit_id else ("human", "needs_human")
+        if visit_id:
+            phone.tell("done", day=DAY_NAMES["tomorrow"][phone.lang], slot=slot)
         else:
-            db.log_decision("wait", person["name"], f"No technician is free at {wish}" if wish else "No slot is left tomorrow")
+            phone.tell("human")
+            reason = f"Accepted {slot} but it was taken during the call"
+    elif outcome == "decline":
+        phone.tell("declined")
+        status, reason = "declined", f"Declined the {slot} offer, next customer gets it"
+    elif outcome == "stop_calls":
+        phone.tell("stop_calls")
+        db.block_calls(person["customer_id"])
+        status, reason = "declined", "Asked not to be called again, removed from the waiting list"
+    elif outcome == "urgent":
+        phone.tell("urgent")
+        choice, status, reason = "human", "needs_human", "Safety risk reported, needs an urgent call from a human"
+
+    if not visit_id:
+        db.set_waiting(person["id"], status)
+    urgent = outcome == "urgent"
+    db.save_transcript(person["name"], status, reason, phone.log, visit_id, urgent=urgent)
+    db.log_decision(choice, person["name"], reason, visit_id, urgent)
+    return {"status": status, "reason": reason}

@@ -33,8 +33,8 @@ INSERT INTO schedule (visit_id, technician_id, visit_date, slot, reason) VALUES
     (5,  1, %(tomorrow)s, '16-18', 'Original booking'),
     (8,  2, %(tomorrow)s, '16-18', 'Original booking');
 
-INSERT INTO waiting_list (id, customer_id, appliance, preferred_slot) VALUES
-    (1, 11, 'AC', '14-16'),
-    (2, 12, 'fridge', NULL),
-    (3, 13, 'geyser', '09-11'),
-    (4, 14, 'washing machine', '16-18');
+INSERT INTO waiting_list (id, customer_id, appliance, problem, landmark, preferred_slot) VALUES
+    (1, 11, 'AC', 'Not cooling', 'near Orion Mall', '14-16'),
+    (2, 12, 'fridge', 'Water leaking', 'opposite Ram Mandir', '14-16'),
+    (3, 13, 'geyser', 'Not heating', 'behind City Hospital', '09-11'),
+    (4, 14, 'washing machine', 'Drum not spinning', 'near Metro Gate 2', NULL);

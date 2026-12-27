@@ -8,5 +8,9 @@
   "7": {"case": "Asks what the repair will cost", "replies": ["1", "How much will the repair cost?"]},
   "8": {"case": "Says do not call me again", "replies": ["Do not call me again"]},
   "9": {"case": "Extra: confirms in Hindi and asks a question the FAQ covers", "replies": ["1", "फ्रिज ठंडा नहीं कर रहा है, घर हनुमान मंदिर के पास है, 2 से 4 ठीक है। विज़िट की फीस कितनी है?"]},
-  "10": {"case": "Extra: cancels", "replies": ["2"]}
+  "10": {"case": "Extra: cancels", "replies": ["2"]},
+  "W1": {"case": "Waiting list: declines the offer", "replies": ["2"]},
+  "W2": {"case": "Waiting list: accepts the slot the previous customer declined", "replies": ["1"]},
+  "W3": {"case": "Waiting list: wants a slot that is full, so is not called", "replies": []},
+  "W4": {"case": "Waiting list: misses the first call, then accepts", "replies": [null, "1"]}
 }

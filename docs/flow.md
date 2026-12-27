@@ -1,6 +1,6 @@
 # Flow diagram
 
-Two LangGraph graphs work together. The day graph loops over the customers, and each call runs as its own graph with fresh state.
+Two LangGraph graphs work together. The day graph loops over the customers, then offers open slots to the waiting list. Each visit call runs as its own graph with fresh state.
 
 ## Day graph
 
@@ -8,7 +8,9 @@ Two LangGraph graphs work together. The day graph loops over the customers, and 
 flowchart LR
   S([Start]) --> C[call_customer]
   C -->|customers left| C
-  C -->|all called| D[decision_agent] --> E([End])
+  C -->|all called| D[decision_agent]
+  D -->|open slot suits someone waiting| O[offer_agent] --> D
+  D -->|nobody left to ask| E([End])
 ```
 
 ## Call graph
@@ -40,4 +42,5 @@ flowchart TD
 | `book_slot` | Checks the database and books, or offers open slots | No |
 | `human_handoff` | Marks the case for a human without blocking other calls | No |
 | `save_call` | Writes the outcome to PostgreSQL and the transcript to MongoDB | No |
-| `decision_agent` | Logs a reason for every visit, then fills open slots from the waiting list | No |
+| `decision_agent` | Logs a reason for every visit, then picks who is offered the next open slot | No |
+| `offer_agent` | Calls that waiting customer and books only if they press 1 | No |

@@ -28,6 +28,11 @@ MESSAGES = {
     },
     "stop_calls": {"en": "Understood, we will not call you again. Goodbye.", "hi": "ठीक है, हम आपको दोबारा कॉल नहीं करेंगे। नमस्ते।"},
     "dont_know": {"en": "I do not have that answer, so a team member will get back to you.", "hi": "मेरे पास इसका जवाब नहीं है, हमारी टीम आपसे संपर्क करेगी।"},
+    "offer_visit": {
+        "en": "Hello {name}, a repair slot has opened tomorrow {slot} for your {appliance}. Press 1 to accept, 2 to decline.",
+        "hi": "नमस्ते {name}, आपके {appliance} की रिपेयर के लिए कल {slot} का समय खाली हुआ है। लेने के लिए 1, मना करने के लिए 2 दबाएँ।",
+    },
+    "declined": {"en": "No problem, thank you for telling us.", "hi": "कोई बात नहीं, बताने के लिए धन्यवाद।"},
     "human": {"en": "I will pass this to a team member who will help you.", "hi": "मैं यह हमारी टीम को भेज रहा हूँ, वे आपकी मदद करेंगे।"},
 }
 

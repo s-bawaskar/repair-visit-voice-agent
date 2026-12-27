@@ -81,8 +81,8 @@ def release(visit_id):
     query("DELETE FROM schedule WHERE visit_id = %s", (visit_id,))
 
 
-def save_response(visit_id, attempt, raw_input, outcome):
-    query("INSERT INTO call_responses (visit_id, attempt, raw_input, outcome) VALUES (%s, %s, %s, %s)", (visit_id, attempt, raw_input, outcome))
+def save_response(customer_id, visit_id, attempt, raw_input, outcome):
+    query("INSERT INTO call_responses (customer_id, visit_id, attempt, raw_input, outcome) VALUES (%s, %s, %s, %s, %s)", (customer_id, visit_id, attempt, raw_input, outcome))
 
 
 def block_calls(customer_id):
@@ -93,22 +93,31 @@ def save_call(visit, status, reason, details, transcript, urgent=False):
     query("UPDATE visits SET status = %s, problem = %s, landmark = %s WHERE id = %s",
           (status, details.get("appliance_problem"), details.get("landmark"), visit["id"]))
     query("UPDATE schedule SET reason = %s WHERE visit_id = %s", (reason, visit["id"]))
-    mongo().calls.insert_one({"visit_id": visit["id"], "customer": visit["name"], "status": status, "reason": reason, "urgent": urgent,
-                              "extracted": details, "transcript": transcript, "at": datetime.now(timezone.utc)})
+    save_transcript(visit["name"], status, reason, transcript, visit["id"], details, urgent)
+
+
+def save_transcript(name, status, reason, transcript, visit_id=None, details=None, urgent=False):
+    mongo().calls.insert_one({"visit_id": visit_id, "customer": name, "status": status, "reason": reason, "urgent": urgent,
+                              "extracted": details or {}, "transcript": transcript, "at": datetime.now(timezone.utc)})
 
 
 def waiting():
-    return query("SELECT w.*, c.name FROM waiting_list w JOIN customers c ON c.id = w.customer_id WHERE NOT placed AND NOT do_not_call ORDER BY w.id")
+    return query("SELECT w.*, c.name, c.language FROM waiting_list w JOIN customers c ON c.id = w.customer_id WHERE w.status = 'waiting' AND NOT c.do_not_call ORDER BY w.id")
+
+
+def set_waiting(waiting_id, status):
+    query("UPDATE waiting_list SET status = %s WHERE id = %s", (status, waiting_id))
 
 
 def place_waiting(person, slot, reason):
     # All or nothing, half a booking helps nobody
     with pg().transaction():
-        visit = query("INSERT INTO visits (customer_id, appliance, status) VALUES (%s, %s, 'from_waiting_list') RETURNING id", (person["customer_id"], person["appliance"]))[0]["id"]
+        visit = query("INSERT INTO visits (customer_id, appliance, problem, landmark, status) VALUES (%s, %s, %s, %s, 'from_waiting_list') RETURNING id",
+                      (person["customer_id"], person["appliance"], person["problem"], person["landmark"]))[0]["id"]
         if not book(visit, "tomorrow", slot, reason):
-            raise RuntimeError(f"Slot {slot} vanished while filling it")
-        query("UPDATE waiting_list SET placed = TRUE WHERE id = %s", (person["id"],))
-    return visit
+            raise psycopg.Rollback
+        set_waiting(person["id"], "placed")
+        return visit
 
 
 def log_decision(choice, name, reason, visit_id=None, urgent=False):

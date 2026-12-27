@@ -59,7 +59,7 @@ Each visit can be called once, so run `reset` before calling it again. The tests
 | File | Role |
 |---|---|
 | `src/graph.py` | The two LangGraph graphs and their routing |
-| `src/agents.py` | Calling, detail, FAQ, booking, handoff and decision logic |
+| `src/agents.py` | Calling, detail, FAQ, booking, handoff, decision and waiting-list offer logic |
 | `src/llm.py` | LangChain prompts, structured output, Groq with a Gemini backup |
 | `src/rag.py` | FAQ embedding and search in pgvector |
 | `src/safety.py` | Hindi and English rules for danger and do-not-call |
@@ -74,6 +74,7 @@ Each visit can be called once, so run `reset` before calling it again. The tests
 - **Safety rules run before the LLM.** A burning smell reaches a human even when the API quota is used up.
 - **The handoff does not block.** Waiting for a human inside one call would hold up the other nine.
 - **The decision agent runs last.** Customers who reschedule get first pick, then the waiting list.
+- **Nobody is booked without saying yes.** Waiting customers get an offer call. If one declines or does not answer, the next one gets the offer.
 - **No guessed dates.** If a customer who is not home tomorrow gives only a time, the agent asks which day.
 - **RAG must admit gaps.** Similar text is not proof of an answer, so the model also returns `answerable`. If it is false, a human takes over.
 
@@ -147,5 +148,4 @@ To produce all the final outputs, run `reset`, `call 9`, `call 3 --drop-line`, `
 
 - Input is text, not speech.
 - Customers can move to tomorrow or the day after. Later dates go to a human.
-- Waiting-list customers are placed without a confirmation call.
 - The tests use a fake LLM, so they check the logic and databases, not how well the model understands Hindi.

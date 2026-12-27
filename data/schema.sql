@@ -29,17 +29,22 @@ CREATE TABLE waiting_list (
     id             INT PRIMARY KEY,
     customer_id    INT NOT NULL REFERENCES customers,
     appliance      TEXT NOT NULL,
+    problem        TEXT NOT NULL,
+    landmark       TEXT NOT NULL,
     preferred_slot TEXT,
-    placed         BOOLEAN NOT NULL DEFAULT FALSE
+    status         TEXT NOT NULL DEFAULT 'waiting'
+                   CHECK (status IN ('waiting', 'placed', 'declined', 'no_answer', 'needs_human'))
 );
 
 CREATE TABLE call_responses (
-    id         INT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
-    visit_id   INT NOT NULL REFERENCES visits,
-    attempt    INT NOT NULL,
-    raw_input  TEXT,
-    outcome    TEXT NOT NULL,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    id          INT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+    customer_id INT NOT NULL REFERENCES customers,
+    -- Empty for waiting-list offers, they have no visit yet
+    visit_id    INT REFERENCES visits,
+    attempt     INT NOT NULL,
+    raw_input   TEXT,
+    outcome     TEXT NOT NULL,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
 CREATE TABLE schedule (

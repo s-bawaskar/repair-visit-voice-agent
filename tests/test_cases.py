@@ -113,20 +113,47 @@ def test_same_technician_slot_cannot_be_booked_twice():
     assert not db.book(3, "tomorrow", "09-11", "no room")
 
 
+def run_day(**changes):
+    return build_day_graph(scripts() | {k: {"case": "test", "replies": v} for k, v in changes.items()}).invoke({"queue": db.visits()}, {"recursion_limit": 100})
+
+
+def filled():
+    return {r["customer"]: r["slot"] for r in db.schedule("tomorrow") if r["status"] == "from_waiting_list"}
+
+
 def test_full_day():
-    results = build_day_graph(scripts()).invoke({"queue": db.visits(), "results": []}, {"recursion_limit": 100})["results"]
-    assert len(results) == 10
+    day = run_day()
+    assert len(day["results"]) == 10 and [o["key"] for o in day["offers"]] == ["W1", "W2", "W4"]
     rows = db.schedule("tomorrow")
     assert len({(r["technician"], r["slot"]) for r in rows}) == len(rows)
-    assert {r["customer"] for r in rows if r["status"] == "from_waiting_list"} == {"Divya Iyer", "Mohan Gupta", "Imtiaz Ansari"}
+    assert filled() == {"Mohan Gupta": "14-16", "Imtiaz Ansari": "11-13"}
     assert {c["customer"] for c in db.human_cases()} == {"Asha Patil", "Vikram Shah", "Suresh Nair", "Priya Deshmukh", "Arjun Rao"}
-    assert db.mongo().decisions.count_documents({}) == 14 and db.mongo().calls.count_documents({}) == 10
+    assert db.mongo().decisions.count_documents({}) == 14 and db.mongo().calls.count_documents({}) == 13
+
+
+def test_nobody_is_booked_without_accepting():
+    run_day(W1=[None, None], W2=["9", "9"], W4=["2"])
+    assert filled() == {}
+    assert [r["status"] for r in db.query("SELECT status FROM waiting_list ORDER BY id")] == ["no_answer", "no_answer", "waiting", "declined"]
+
+
+def test_offer_calls_respect_safety_and_do_not_call():
+    run_day(W1=["Do not call me again"], W2=["There is a burning smell"])
+    assert db.query("SELECT do_not_call FROM customers WHERE id = 11")[0]["do_not_call"]
+    assert "Mohan Gupta" in {c["customer"] for c in db.human_cases() if c["urgent"]}
+
+
+def test_slot_taken_during_the_offer_leaves_no_half_booking():
+    person = db.waiting()[0]
+    assert db.place_waiting(person, "09-11", "full slot") is None
+    assert db.waiting()[0]["id"] == person["id"] and not db.query("SELECT 1 FROM visits WHERE customer_id = 11")
 
 
 def test_crashed_call_does_not_stop_the_day(monkeypatch):
     monkeypatch.setattr(db, "block_calls", lambda *_: 1 / 0)
-    results = build_day_graph(scripts()).invoke({"queue": db.visits(), "results": []}, {"recursion_limit": 100})["results"]
-    assert results[7]["reason"] == "Call crashed with ZeroDivisionError" and len(results) == 10
+    results = run_day(W1=["Do not call me again"])
+    assert len(results["results"]) == 10 and results["results"][7]["reason"] == "Call crashed with ZeroDivisionError"
+    assert results["offers"][0]["reason"] == "Offer call crashed with ZeroDivisionError" and len(results["offers"]) == 3
 
 
 @pytest.mark.parametrize("words, kind", [
