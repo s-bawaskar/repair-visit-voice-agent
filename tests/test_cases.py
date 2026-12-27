@@ -60,6 +60,19 @@ def test_not_home_then_silence_frees_the_slot():
     assert slot_of(3) is None
 
 
+@pytest.mark.parametrize("key", ["1", "3"])
+def test_other_dates_go_to_human_and_never_become_tomorrow(key):
+    result = call(3, [key, "Come Friday, 2 to 4"])
+    assert result["status"] == "needs_human" and "outside the next two days" in result["reason"]
+    assert slot_of(3) == "11-13"
+
+
+def test_not_home_until_next_week_goes_to_human():
+    result = call(3, ["1", "Not home, come next week"])
+    assert "outside the next two days" in result["reason"]
+    assert slot_of(3) is None and slot_of(3, "day_after") is None
+
+
 def test_case_4_vague_time_is_never_guessed():
     result = call(4)
     assert result["offers"] == 1 and slot_of(4) == "14-16"

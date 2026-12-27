@@ -78,7 +78,7 @@ def detail_agent(s: CallState, runtime: Runtime[Phone]):
         details["slot"] = reply.slot
     if reply.intent == "not_home":
         # Not home tomorrow, so a bare "tomorrow" cannot be their new pick
-        details["day"] = reply.day if reply.slot or reply.day == "day_after" else None
+        details["day"] = reply.day if reply.slot or reply.day != "tomorrow" else None
     if reply.urgent or reply.intent == "stop_calls":
         return _safety_exit("urgent" if reply.urgent else "stop_calls", visit, phone, heard, details)
     if reply.intent == "cancel":
@@ -112,6 +112,8 @@ def faq_agent(s: CallState, runtime: Runtime[Phone]):
 def book_slot(s: CallState, runtime: Runtime[Phone]):
     phone, visit, details, moved = runtime.context, s["visit"], s["details"], s.get("moved", False)
     day = details.get("day") or visit["day"]
+    if day == "other":
+        return _human("Customer wants a date outside the next two days", phone)
     keep_booked = s["key"] == "1" and not details["slot_unclear"] and day == visit["day"]
     slot = details.get("slot") or (visit["slot"] if keep_booked else None)
 

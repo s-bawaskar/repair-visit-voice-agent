@@ -2,7 +2,7 @@
   "1": {"case": "Presses 7", "replies": ["7", "7"]},
   "2": {"case": "Does not answer", "replies": [null, null]},
   "3": {"case": "Presses 1, then says they will not be home", "replies": ["1", "Actually, I will not be home", "Day after tomorrow, 4 to 6 in the evening. The washing machine is not spinning and I live near City Mall"]},
-  "4": {"case": "Says come sometime after lunch, maybe", "replies": ["1", "Come sometime after lunch, maybe", "2 to 4 is fine. The microwave is not heating, I am opposite Shivaji Park"]},
+  "4": {"case": "Says come sometime after lunch, maybe", "replies": ["1", "Come sometime after lunch, maybe", "2 to 4 tomorrow is fine. The microwave is not heating, I am opposite Shivaji Park"]},
   "5": {"case": "Asks for a slot that is already full", "replies": ["3", "Please come 9 to 11. The washing machine is not draining, near the State Bank ATM", "Okay, 11 to 1 tomorrow then"]},
   "6": {"case": "Reports a burning smell", "replies": ["1", "There is a burning smell coming from the fridge"]},
   "7": {"case": "Asks what the repair will cost", "replies": ["1", "How much will the repair cost?"]},

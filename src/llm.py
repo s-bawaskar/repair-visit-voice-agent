@@ -4,13 +4,13 @@ from langchain_core.prompts import ChatPromptTemplate
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_groq import ChatGroq
 
-from src.config import env
+from src.config import DAYS, env
 from src.models import Answer, Reply
 
 EXTRACT = ChatPromptTemplate.from_messages([
     ("system", """You turn a customer's phone reply into JSON for an appliance repair service.
 Replies are in Hindi, English or Hinglish. Never guess, use null for anything not said.
-Days are tomorrow (kal) and day_after (parso, the day after tomorrow).
+Days are tomorrow (kal, {tomorrow}) and day_after (parso, {day_after}). Any other day or date is other.
 Slots are 09-11, 11-13, 14-16 and 16-18, so "2 to 4" is 14-16 and "shaam 4 baje" is 16-18.
 Vague times such as "after lunch", "morning" or "maybe" are slot_unclear with slot null.
 Appliance: {appliance}. Booked slot: {booked}. The agent just said: {prompt}"""),
@@ -37,7 +37,8 @@ def _model(schema):
 
 
 def extract(reply, appliance, booked, prompt):
-    return (EXTRACT | _model(Reply)).invoke({"reply": reply, "appliance": appliance, "booked": booked, "prompt": prompt})
+    dates = {day: f"{date:%A %d %B}" for day, date in DAYS.items()}
+    return (EXTRACT | _model(Reply)).invoke(dates | {"reply": reply, "appliance": appliance, "booked": booked, "prompt": prompt})
 
 
 def answer(question, context, lang):

@@ -147,5 +147,5 @@ To produce all the final outputs, run `reset`, `call 9`, `call 3 --drop-line`, `
 ## Known limits
 
 - Input is text, not speech.
-- Customers can move to tomorrow or the day after. Later dates go to a human.
+- Customers can move to tomorrow or the day after. Any other date goes to a human.
 - The tests use a fake LLM, so they check the logic and databases, not how well the model understands Hindi.
